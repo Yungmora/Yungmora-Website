@@ -1,86 +1,305 @@
+
+import { useState } from "react";
 import artwork from "../assets/afrobeat-cover.jpg";
 import beat from "../assets/vibe-mosaic.mp3";
+
+const silentSpeechTracks = [
+  { title: "Action Speaking", file: "Action Speaking.mp3" },
+  { title: "Feeling Fly", file: "Feeling Fly.mp3" },
+  { title: "Possessed", file: "Possessed.mp3" },
+  { title: "Slow Rhythm", file: "Slow Rhythm.mp3" },
+  { title: "Unbreakable", file: "Unbreakable.mp3" },
+];
+
+const publicAsset = (path) =>
+  `${import.meta.env.BASE_URL}${path
+    .split("/")
+    .map((part) => encodeURIComponent(part))
+    .join("/")}`;
+
 const Music = () => {
+  const [activeProject, setActiveProject] = useState(null);
+  const [selectedTrack, setSelectedTrack] = useState(
+    silentSpeechTracks[0]
+  );
+
+  const selectProject = (project) => {
+    setActiveProject((current) =>
+      current === project ? null : project
+    );
+  };
+
   return (
-    <div>
+    <main className="music-page">
+
+      {/* HERO */}
       <section className="music-hero">
-        <h1>Listen to YungMora</h1>
-        <p>Official Beats • Afrobeat • Amapiano • Trap</p>
-      </section>
+        <span className="music-eyebrow">
+          YUNG MORA • MUSIC & PRODUCTION
+        </span>
+        <h1>Sound That Moves You.</h1>
+        <p>
+          Explore original beats, discover new sounds and experience
+          the music of Yung Mora.
+        </p>
 
-      {/* Spotify */}
-      <section className="music-section">
-        <h2>Featured on Spotify</h2>
-        <div className="embed-container">
-          <iframe 
-            src="https://open.spotify.com/embed/artist/7MsTBCnYP2sz7rwhdXo5sL" 
-            width="100%" 
-            height="380" 
-            frameBorder="0" 
-            allowtransparency="true" 
-            allow="encrypted-media">
-          </iframe>
+        <div className="music-hero-buttons">
+          <button
+            className="btn primary"
+            onClick={() =>
+              document.getElementById("beats")?.scrollIntoView({
+                behavior: "smooth",
+              })
+            }
+          >
+            Explore Beats
+          </button>
+
+          <button
+            className="btn secondary"
+            onClick={() =>
+              document.getElementById("spotify")?.scrollIntoView({
+                behavior: "smooth",
+              })
+            }
+          >
+            Listen on Spotify
+          </button>
         </div>
       </section>
 
-      {/* YouTube */}
-      <section className="music-section">
-        <h2>Latest on YouTube</h2>
-        <div className="embed-container">
-          <iframe 
-            width="100%" 
-            height="380" 
-            src="https://www.youtube.com/embed/9pVAaiBqr14" 
-            title="YungMora YouTube" 
-            frameBorder="0" 
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
-            allowFullScreen>
-          </iframe>
+      {/* FEATURED PROJECT */}
+      <section className="music-feature">
+        <div className="music-feature-image">
+          <img
+            src="/Yungmora-Website/images/hero.png"
+            alt="Yung Mora PACE SETTER album artwork"
+          />
+        </div>
+
+        <div className="music-feature-info">
+          <span className="music-eyebrow">CURRENT PROJECT</span>
+          <h2>PACE SETTER</h2>
+          <p className="music-feature-subtitle">
+            The Album • Coming Soon
+          </p>
+          <p>
+            A new musical chapter from Yung Mora. Follow the journey
+            as PACE SETTER takes shape.
+          </p>
+
+          <button
+            className="btn primary"
+            onClick={() =>
+              document.getElementById("spotify")?.scrollIntoView({
+                behavior: "smooth",
+              })
+            }
+          >
+            Explore My Music
+          </button>
         </div>
       </section>
 
-      {/* Local Beat */}
+      {/* SPOTIFY */}
+      <section className="music-section" id="spotify">
+        <div className="music-section-heading">
+          <span className="music-eyebrow">STREAM MY MUSIC</span>
+          <h2>Find Me on Spotify</h2>
+          <p>Explore my artist profile and discover my releases.</p>
+        </div>
+
+        <div className="embed-container">
+          <iframe
+            title="Yung Mora Spotify Artist Profile"
+            src="https://open.spotify.com/embed/artist/7MsTBCnYP2sz7rwhdXo5sL"
+            width="100%"
+            height="380"
+            frameBorder="0"
+            allow="encrypted-media"
+            loading="lazy"
+          />
+        </div>
+      </section>
+
+      {/* YOUTUBE */}
       <section className="music-section">
-        <h2>Direct Beat Preview</h2>
+        <div className="music-section-heading">
+          <span className="music-eyebrow">WATCH & LISTEN</span>
+          <h2>Latest on YouTube</h2>
+          <p>Watch music, beats and other sounds from the studio.</p>
+        </div>
+
+        <div className="embed-container">
+          <iframe
+            title="Yung Mora YouTube Video"
+            width="100%"
+            height="380"
+            src="https://www.youtube.com/embed/9pVAaiBqr14"
+            frameBorder="0"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+            loading="lazy"
+          />
+        </div>
+      </section>
+
+      {/* BEAT STORE */}
+      <section className="music-section" id="beats">
+        <div className="music-section-heading">
+          <span className="music-eyebrow">ORIGINAL INSTRUMENTALS</span>
+          <h2>Explore My Beats</h2>
+          <p>
+            Choose a project to explore and listen to its sound.
+          </p>
+        </div>
+
         <div className="beats-grid">
-          <div className="beat-card">
-            
-            <img 
-              src={artwork} 
-              alt="Vibe Mosaic" 
-              style={{ 
-                width: '300px', 
-                height: 'auto', 
-                borderRadius: '12px',
-                marginBottom: '15px'
-              }}
+
+          {/* VIBE MOSAIC */}
+          <article
+            className={`beat-card ${
+              activeProject === "vibe" ? "active-beat" : ""
+            }`}
+          >
+            <img
+              src={artwork}
+              alt="Vibe Mosaic instrumental artwork"
             />
 
             <div className="beat-info">
-              <h3>Vibe Mosaic</h3>
-              <p>Instrumental • Afrobeat</p>
-              
-              <audio controls style={{ width: '100%', margin: '15px 0' }}>
-                <source src={beat} type="audio/mpeg" />
-                Your browser does not support the audio element.
-              </audio>
+              <span className="beat-category">
+                AFROBEAT • INSTRUMENTAL
+              </span>
 
-             <button
-  className="btn primary"
-  onClick={() =>
-    window.open(
-      "https://wa.me/2349052297452?text=I want to buy Vibe Mosaic beat",
-      "_blank"
-    )
-  }
->
-  Buy This Beat - ₦15,000
-</button>
+              <h3>Vibe Mosaic</h3>
+              <p>An original instrumental for your next project.</p>
+
+              <button
+                className="btn primary"
+                onClick={() => selectProject("vibe")}
+              >
+                {activeProject === "vibe"
+                  ? "Close Project"
+                  : "Explore Vibe Mosaic"}
+              </button>
+
+              {activeProject === "vibe" && (
+                <div className="beat-player">
+                  <p>Listen to the preview.</p>
+
+                  <audio controls preload="none" key="vibe-mosaic">
+                    <source src={beat} type="audio/mpeg" />
+                    Your browser does not support audio playback.
+                  </audio>
+
+                  <a
+                    className="btn primary beat-buy"
+                    href="https://wa.me/2349052297452?text=I%20want%20to%20buy%20Vibe%20Mosaic%20beat"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Buy This Beat — ₦15,000
+                  </a>
+                </div>
+              )}
             </div>
-          </div>
+          </article>
+
+          {/* SILENT SPEECH */}
+          <article
+            className={`beat-card ${
+              activeProject === "silent" ? "active-beat" : ""
+            }`}
+          >
+            <img
+              src={publicAsset("images/silent-speech.png")}
+              alt="SILENT SPEECH instrumental project artwork"
+            />
+
+            <div className="beat-info">
+              <span className="beat-category">
+                INSTRUMENTAL COLLECTION • 5 TRACKS
+              </span>
+
+              <h3>SILENT SPEECH</h3>
+              <p>
+                5 tracks. 5 moods. 0 words.
+              </p>
+
+              <button
+                className="btn primary"
+                onClick={() => selectProject("silent")}
+              >
+                {activeProject === "silent"
+                  ? "Close Project"
+                  : "Explore SILENT SPEECH"}
+              </button>
+
+              {activeProject === "silent" && (
+                <div className="beat-player">
+                  <label htmlFor="silent-track">
+                    Select an instrumental
+                  </label>
+
+                  <select
+                    id="silent-track"
+                    value={selectedTrack.file}
+                    onChange={(event) => {
+                      const track = silentSpeechTracks.find(
+                        (item) => item.file === event.target.value
+                      );
+                      if (track) setSelectedTrack(track);
+                    }}
+                  >
+                    {silentSpeechTracks.map((track) => (
+                      <option key={track.file} value={track.file}>
+                        {track.title}
+                      </option>
+                    ))}
+                  </select>
+
+                  <h4>{selectedTrack.title}</h4>
+
+                  <audio
+                    controls
+                    preload="none"
+                    key={selectedTrack.file}
+                  >
+                    <source
+                      src={publicAsset(
+                        `Sound/Silent Speech/${selectedTrack.file}`
+                      )}
+                      type="audio/mpeg"
+                    />
+                    Your browser does not support audio playback.
+                  </audio>
+                </div>
+              )}
+            </div>
+          </article>
+
         </div>
       </section>
-    </div>
+
+      {/* PRODUCTION CTA */}
+      <section className="music-cta">
+        <span className="music-eyebrow">LET'S CREATE SOMETHING</span>
+        <h2>Have a Sound in Mind?</h2>
+        <p>
+          Need an original beat, recording session, mixing or
+          mastering? Let's discuss your next project.
+        </p>
+
+        <a
+          href="/Yungmora-Website/#/contact"
+          className="btn primary"
+        >
+          Discuss Your Project
+        </a>
+      </section>
+
+    </main>
   );
 };
 
