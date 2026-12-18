@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import artwork from "../assets/afrobeat-cover.jpg";
 import beat from "../assets/vibe-mosaic.mp3";
@@ -27,6 +26,12 @@ const Music = () => {
     setActiveProject((current) =>
       current === project ? null : project
     );
+  };
+
+  // Discourage casual downloading/copying through the audio player's UI.
+  // This cannot prevent recording or capturing audio from a browser.
+  const protectPreview = (event) => {
+    event.preventDefault();
   };
 
   return (
@@ -186,9 +191,15 @@ const Music = () => {
 
               {activeProject === "vibe" && (
                 <div className="beat-player">
-                  <p>Listen to the preview.</p>
+                  <p>Listen to the preview. Preview playback only; licensing required for use.</p>
 
-                  <audio controls preload="none" key="vibe-mosaic">
+                  <audio
+                    controls
+                    preload="none"
+                    controlsList="nodownload"
+                    onContextMenu={protectPreview}
+                    key="vibe-mosaic"
+                  >
                     <source src={beat} type="audio/mpeg" />
                     Your browser does not support audio playback.
                   </audio>
@@ -261,9 +272,13 @@ const Music = () => {
 
                   <h4>{selectedTrack.title}</h4>
 
+                  <p>Preview playback only; licensing required for use.</p>
+
                   <audio
                     controls
                     preload="none"
+                    controlsList="nodownload"
+                    onContextMenu={protectPreview}
                     key={selectedTrack.file}
                   >
                     <source
@@ -280,6 +295,33 @@ const Music = () => {
           </article>
 
         </div>
+
+        {/* COPYRIGHT & LICENSING NOTICE */}
+        <aside className="beat-copyright-notice">
+          <h3>Music Usage & Copyright Notice</h3>
+          <p>
+            All beats, instrumentals, compositions and recordings displayed
+            here are the intellectual property of Yung Mora, unless otherwise
+            stated. These audio previews are provided for listening and
+            evaluation only.
+          </p>
+          <p>
+            Listening to or streaming a preview does not grant a beat licence
+            or transfer ownership. You may not download, copy, redistribute,
+            resell, upload elsewhere, release, sample, modify or use these
+            instrumentals in commercial or public projects without an
+            appropriate licence or prior written permission.
+          </p>
+          <p>
+            For licensing, release permissions or other authorized use,
+            contact Yung Mora directly through the official website contact
+            page or the purchase enquiry link.
+          </p>
+          <p className="beat-copyright-footer">
+            © Yung Mora. All rights reserved. Unauthorized use or distribution
+            is prohibited.
+          </p>
+        </aside>
       </section>
 
       {/* PRODUCTION CTA */}
