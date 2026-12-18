@@ -1,17 +1,17 @@
 {
   "name": "portfolio",
   "private": true,
-   "version": "0.0.0",
-  "homepage": "https://Yungmora.github.io/Yungmora-Website",
+  "version": "0.0.0",
+  "homepage": "https://yungmora.github.io/Yungmora-Website",
   "type": "module",
   "scripts": {
-  "dev": "vite",
-  "build": "vite build",
-  "lint": "eslint .",
-  "preview": "vite preview",
-  "predeploy": "npm run build",
-  "deploy": "gh-pages -d dist"
-},
+    "dev": "vite",
+    "build": "vite build",
+    "lint": "eslint .",
+    "preview": "vite preview",
+    "predeploy": "vite build --base=/Yungmora-Website/",
+    "deploy": "gh-pages -d dist"
+  },
   "dependencies": {
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
