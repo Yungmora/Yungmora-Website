@@ -1,4 +1,6 @@
+
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import artwork from "../assets/afrobeat-cover.jpg";
 import beat from "../assets/vibe-mosaic.mp3";
 
@@ -77,7 +79,7 @@ const Music = () => {
       <section className="music-feature">
         <div className="music-feature-image">
           <img
-            src="/Yungmora-Website/images/hero.png"
+            src={publicAsset("images/hero.png")}
             alt="Yung Mora PACE SETTER album artwork"
           />
         </div>
@@ -333,12 +335,9 @@ const Music = () => {
           mastering? Let's discuss your next project.
         </p>
 
-        <a
-          href="/Yungmora-Website/#/contact"
-          className="btn primary"
-        >
+        <Link to="/contact" className="btn primary">
           Discuss Your Project
-        </a>
+        </Link>
       </section>
 
     </main>

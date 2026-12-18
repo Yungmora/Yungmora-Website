@@ -1,44 +1,50 @@
 
 import { Link } from "react-router-dom";
 
+const publicAsset = (path) =>
+  `${import.meta.env.BASE_URL}${path
+    .split("/")
+    .map((part) => encodeURIComponent(part))
+    .join("/")}`;
+
 const images = [
   {
-    src: "/Yungmora-Website/images/behind-the-scenes/first-home-studio.jpg",
+    src: publicAsset("images/behind-the-scenes/first-home-studio.jpg"),
     title: "Where It Started",
     category: "Studio Diaries",
     description:
       "My first home studio around 2016/2017. A modest beginning, but an important part of my journey as a music producer."
   },
   {
-    src: "/Yungmora-Website/images/behind-the-scenes/mini-studio-setup.jpg",
+    src: publicAsset("images/behind-the-scenes/mini-studio-setup.jpg"),
     title: "The Mini Studio Setup",
     category: "Studio Diaries",
     description:
       "Another chapter in my studio journey. Every setup has a story, and every space has its own creative possibilities."
   },
   {
-    src: "/Yungmora-Website/images/behind-the-scenes/kush-of-the-gods.jpg",
+    src: publicAsset("images/behind-the-scenes/kush-of-the-gods.jpg"),
     title: "KODG – Kush of the Gods",
     category: "Creative Work",
     description:
       "An instrumental project from my catalogue, capturing another phase of my creative exploration."
   },
   {
-    src: "/Yungmora-Website/images/behind-the-scenes/bad-habit-original.jpg",
+    src: publicAsset("images/behind-the-scenes/bad-habit-original.jpg"),
     title: "Bad Habit – Original",
     category: "Creative Work",
     description:
       "The original artwork for Bad Habit, a project released in 2023."
   },
   {
-    src: "/Yungmora-Website/images/behind-the-scenes/bad-habit-remastered.jpg",
+    src: publicAsset("images/behind-the-scenes/bad-habit-remastered.jpg"),
     title: "Bad Habit – Remastered",
     category: "Creative Work",
     description:
       "A renewed presentation of Bad Habit, revisiting an earlier chapter of my musical journey."
   },
   {
-    src: "/Yungmora-Website/images/behind-the-scenes/spotify-milestone.jpg",
+    src: publicAsset("images/behind-the-scenes/spotify-milestone.jpg"),
     title: "A Spotify Milestone",
     category: "Milestones",
     description:
@@ -48,28 +54,28 @@ const images = [
 
 const videos = [
   {
-    src: "/Yungmora-Website/videos/behind-the-scenes/amen-theme-performance-1.mp4",
+    src: publicAsset("videos/behind-the-scenes/amen-theme-performance-1.mp4"),
     title: "Badman Live – Amen Theme Concert",
     category: "Live & Performance",
     description:
       "Performing Badman at the Amen Theme Concert by the Ability Boys."
   },
   {
-    src: "/Yungmora-Website/videos/behind-the-scenes/amen-theme-performance-2.mp4",
+    src: publicAsset("videos/behind-the-scenes/amen-theme-performance-2.mp4"),
     title: "Badman Live – Performance Moments",
     category: "Live & Performance",
     description:
       "More moments from my Badman performance at the Amen Theme Concert."
   },
   {
-    src: "/Yungmora-Website/videos/behind-the-scenes/badman-snippet.mp4",
+    src: publicAsset("videos/behind-the-scenes/badman-snippet.mp4"),
     title: "Badman – PACE SETTER",
     category: "Music & Projects",
     description:
       "A snippet of Badman, a song from my PACE SETTER album."
   },
   {
-    src: "/Yungmora-Website/videos/behind-the-scenes/beat-session.mp4",
+    src: publicAsset("videos/behind-the-scenes/beat-session.mp4"),
     title: "Inside a Beat Session",
     category: "Beat Making",
     description:

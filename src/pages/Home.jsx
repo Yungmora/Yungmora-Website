@@ -2,6 +2,12 @@
 import { Link } from "react-router-dom";
 import { useState, useEffect } from "react";
 
+const publicAsset = (path) =>
+  `${import.meta.env.BASE_URL}${path
+    .split("/")
+    .map((part) => encodeURIComponent(part))
+    .join("/")}`;
+
 const genres = [
   "Afrobeat",
   "Amapiano",
@@ -186,7 +192,7 @@ const Home = () => {
         <div className="project-card project-card-featured">
           <div className="project-artwork project-artwork-featured">
             <img
-              src="/Yungmora-Website/images/hero.png"
+              src={publicAsset("images/hero.png")}
               alt="PACE SETTER — upcoming album by Yung Mora"
             />
             <div className="project-artwork-overlay">
