@@ -131,7 +131,6 @@ const Home = () => {
       setSelectedReasons([]);
       setComment("");
 
-      // Allow the new submission time to reach Sheets before refreshing.
       setTimeout(loadPollResults, 2000);
 
     } catch (error) {
@@ -224,42 +223,187 @@ const Home = () => {
       {/* Services */}
       <section className="home-section services-section">
         <div className="section-heading">
-          <span className="section-label">WHAT I DO</span>
-          <h2>Sound Is My Craft</h2>
-          <p>From the first idea to the final master.</p>
+          <span className="section-label">PROFESSIONAL SERVICES</span>
+          <h2>Bring Your Sound to Life</h2>
+          <p>
+            Whether you're starting with an idea, recording a song,
+            or preparing a finished track for release, let's get
+            your sound where it needs to be.
+          </p>
         </div>
 
         <div className="services-grid">
+
           <article className="service-card">
             <span className="service-number">01</span>
             <h3>Music Production</h3>
             <p>
-              Original instrumentals and sound creation
-              tailored to your artistic direction.
+              Original instrumentals, custom beats and sound
+              production shaped around your style, identity
+              and creative direction.
             </p>
+            <ul>
+              <li>Custom beat production</li>
+              <li>Genre and sound development</li>
+              <li>Instrumental creation</li>
+            </ul>
+
+            <div className="service-price">
+              <strong>Custom Quote</strong>
+              <span>Based on your production requirements.</span>
+            </div>
+
+            <Link
+              to="/contact"
+              className="service-link"
+              state={{ service: "Beat Production" }}
+            >
+              Enquire About Production →
+            </Link>
           </article>
 
           <article className="service-card">
             <span className="service-number">02</span>
-            <h3>Recording</h3>
+            <h3>Full Recording Session</h3>
             <p>
-              Recording sessions designed to capture
-              your best performance.
+              A focused recording environment to help artists
+              capture performances, develop their songs and
+              bring their ideas to life.
             </p>
+            <ul>
+              <li>Artist and vocal recording</li>
+              <li>Recording session support</li>
+              <li>Song development assistance</li>
+            </ul>
+
+            <div className="service-price">
+              <strong>From ₦150,000</strong>
+              <span>Negotiable. Final price depends on session requirements.</span>
+            </div>
+
+            <Link
+              to="/contact"
+              className="service-link"
+              state={{ service: "Recording Session" }}
+            >
+              Book a Recording Session →
+            </Link>
           </article>
 
           <article className="service-card">
             <span className="service-number">03</span>
-            <h3>Mixing & Mastering</h3>
+            <h3>Recording, Mixing & Mastering</h3>
             <p>
-              Audio finishing focused on clarity,
-              balance and professional sound.
+              Complete audio production and finishing designed
+              to capture, balance and prepare your music
+              for release.
             </p>
+            <ul>
+              <li>Recording and vocal production</li>
+              <li>Professional mixing and processing</li>
+              <li>Final mastering for release</li>
+            </ul>
+
+            <div className="service-price">
+              <strong>From ₦100,000 / Song</strong>
+              <span>Negotiable. Final quotation depends on project scope.</span>
+            </div>
+
+            <Link
+              to="/contact"
+              className="service-link"
+              state={{ service: "Recording, Mixing and Mastering" }}
+            >
+              Get Your Track Finished →
+            </Link>
           </article>
+
         </div>
 
         <div className="services-cta">
-          <Link to="/contact" className="btn secondary">
+          <p>
+            Have a unique project or need more than one service?
+            Let's discuss your vision and find the right approach.
+          </p>
+          <Link to="/contact" className="btn primary">
+            Start a Project Enquiry
+          </Link>
+        </div>
+
+        {/* Flexible Booking and Pricing */}
+        <div className="service-booking-info">
+          <div className="section-heading">
+            <span className="section-label">FLEXIBLE BOOKING</span>
+            <h2>Professional Services, Your Way</h2>
+            <p>
+              Every project is different. Final quotations are
+              tailored to your requirements, location and budget.
+            </p>
+          </div>
+
+          <div className="services-grid">
+            <article className="service-card">
+              <h3>Studio Bookings</h3>
+              <p>
+                Visit the studio for recording and production
+                sessions under an agreed booking arrangement.
+              </p>
+            </article>
+
+            <article className="service-card">
+              <h3>On-Location Services</h3>
+              <p>
+                Services can be arranged at your preferred
+                location. Transport, setup and other logistics
+                may affect the final quotation.
+              </p>
+            </article>
+
+            <article className="service-card">
+              <h3>Remote Collaboration</h3>
+              <p>
+                Work with me remotely on music production,
+                recording support, mixing and mastering.
+                Deliverables and collaboration requirements
+                determine the final quote.
+              </p>
+            </article>
+          </div>
+
+          <div className="service-pricing-note">
+            <h3>Flexible Pricing for Independent Artists</h3>
+            <p>
+              Working with a smaller budget? Let's discuss
+              a practical arrangement. Depending on your
+              requirements, we can adjust the project scope,
+              session duration or deliverables to suit your
+              budget without compromising professional standards.
+            </p>
+            <p>
+              Prices are starting references, not fixed
+              quotations. Additional travel, equipment setup,
+              accommodation and logistics costs may apply
+              where necessary.
+            </p>
+          </div>
+
+          <div className="service-payment-note">
+            <h3>Booking & Payment</h3>
+            <p>
+              A 50% deposit confirms your booking. For larger
+              projects, milestone payments may be arranged.
+              The remaining balance is payable before final
+              delivery of unwatermarked files.
+            </p>
+            <p>
+              Project scope, included revisions, deliverables
+              and payment arrangements are agreed before work
+              begins. Simple projects may use a 50/50 payment
+              arrangement.
+            </p>
+          </div>
+
+          <Link to="/contact" className="btn primary">
             Discuss Your Project
           </Link>
         </div>
@@ -382,11 +526,6 @@ const Home = () => {
             <>
               <p>Total poll submissions: {pollResults.totalVotes}</p>
 
-              {/*
-                Only display approved genre labels publicly.
-                Free-text custom entries are excluded from this chart to prevent
-                comments, names, emails, or sentences from appearing as labels.
-              */}
               {(() => {
                 const publicGenres = genres
                   .map((genre) => [genre, Number(pollResults.genres[genre] || 0)])

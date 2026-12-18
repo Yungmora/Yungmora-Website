@@ -2804,3 +2804,172 @@ footer {
     width: 92%;
   }
 }
+
+/* =================================
+   CLIENT SERVICE ENQUIRY FORM
+================================= */
+
+.client-enquiry-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 650px;
+  margin: 35px auto;
+  text-align: left;
+}
+
+.client-enquiry-form input,
+.client-enquiry-form select,
+.client-enquiry-form textarea {
+  width: 100%;
+  padding: 15px 18px;
+  background: #17171e;
+  color: #fff;
+  border: 1px solid #33303b;
+  border-radius: 10px;
+  font-size: 1rem;
+  font-family: inherit;
+  box-sizing: border-box;
+  transition: border-color 0.3s ease;
+}
+
+.client-enquiry-form input:focus,
+.client-enquiry-form select:focus,
+.client-enquiry-form textarea:focus {
+  outline: none;
+  border-color: #ff00a8;
+}
+
+.client-enquiry-form textarea {
+  resize: vertical;
+  min-height: 130px;
+}
+
+.client-enquiry-form select {
+  cursor: pointer;
+}
+
+.client-enquiry-form button {
+  padding: 15px 25px;
+  background: #ff00a8;
+  color: #fff;
+  border: none;
+  border-radius: 30px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.3s ease, background 0.3s ease;
+}
+
+.client-enquiry-form button:hover {
+  background: #d9008e;
+  transform: translateY(-2px);
+}
+
+@media (max-width: 600px) {
+  .client-enquiry-form {
+    width: 100%;
+  }
+
+  .client-enquiry-form button {
+    width: 100%;
+  }
+}
+
+
+.service-pricing-overview,
+.service-pricing-note,
+.service-payment-note {
+  max-width: 900px;
+  margin: 45px auto;
+  padding: 30px;
+  background: #101014;
+  border: 1px solid #29202e;
+  border-radius: 16px;
+}
+
+.service-price-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 20px;
+  margin-top: 25px;
+}
+
+.service-price-list > div {
+  padding: 20px;
+  background: #19151e;
+  border: 1px solid #29202e;
+  border-radius: 12px;
+}
+
+.service-price-list h3 {
+  margin-bottom: 12px;
+}
+
+.service-price-list strong {
+  display: block;
+  color: #ff00a8;
+  font-size: 20px;
+  margin-bottom: 10px;
+}
+
+.service-price-list p,
+.pricing-disclaimer,
+.service-pricing-note p,
+.service-payment-note li {
+  color: #bbb;
+  line-height: 1.8;
+}
+
+.pricing-disclaimer {
+  margin-top: 25px;
+  font-size: 14px;
+}
+
+.service-payment-note ul {
+  padding-left: 22px;
+}
+
+.service-payment-note li {
+  margin-bottom: 12px;
+}
+
+.service-pricing-note h2,
+.service-payment-note h2 {
+  margin-bottom: 20px;
+}
+
+.service-booking-info {
+  margin-top: 55px;
+}
+
+.service-price {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 20px 0;
+}
+
+.service-price strong {
+  color: #ff00a8;
+  font-size: 19px;
+}
+
+.service-price span {
+  color: #aaa;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+@media (max-width: 600px) {
+  .service-pricing-overview,
+  .service-pricing-note,
+  .service-payment-note {
+    padding: 22px 16px;
+    margin: 30px 12px;
+  }
+
+  .service-price-list {
+    grid-template-columns: 1fr;
+  }
+}
