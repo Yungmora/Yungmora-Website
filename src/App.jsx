@@ -1,49 +1,89 @@
 
-import { HashRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
-import { useEffect } from 'react';
+import {
+  HashRouter as Router,
+  Routes,
+  Route,
+  useLocation,
+} from 'react-router-dom'
 
-import Navbar from './components/Navbar';
-import Footer from './components/Footer';
+import { useEffect } from 'react'
 
-import Home from './pages/Home';
-import Music from './pages/Music';
-import Portfolio from './pages/portfolio';
-import Contact from './pages/Contact';
-import FormPage from './pages/FormPage';
-import BehindTheScenes from './pages/BehindTheScenes';
+import Navbar from './components/Navbar'
+import Footer from './components/Footer'
+
+import Home from './pages/Home'
+import Music from './pages/Music'
+import Portfolio from './pages/portfolio'
+import Contact from './pages/Contact'
+import FormPage from './pages/FormPage'
+import BehindTheScenes from './pages/BehindTheScenes'
+
+import { AuthProvider } from './admin/context/AuthContext'
+import ProtectedRoute from './admin/components/ProtectedRoute'
+import AdminLayout from './admin/layouts/AdminLayout'
+import Dashboard from './admin/pages/Dashboard'
+import Login from './admin/pages/Login'
 
 const ScrollToTop = () => {
-  const { pathname } = useLocation();
+  const { pathname } = useLocation()
 
   useEffect(() => {
     window.scrollTo({
       top: 0,
       left: 0,
-      behavior: 'instant'
-    });
-  }, [pathname]);
+      behavior: 'instant',
+    })
+  }, [pathname])
 
-  return null;
-};
+  return null
+}
 
-function App() {
+function AppContent() {
+  const location = useLocation()
+  const isAdmin = location.pathname.startsWith('/admin')
+
   return (
-    <Router>
+    <>
       <ScrollToTop />
-      <Navbar />
+
+      {!isAdmin && <Navbar />}
 
       <Routes>
+        {/* Public Website */}
         <Route path="/" element={<Home />} />
         <Route path="/music" element={<Music />} />
         <Route path="/portfolio" element={<Portfolio />} />
         <Route path="/contact" element={<Contact />} />
         <Route path="/form" element={<FormPage />} />
-        <Route path="/behind-the-scenes" element={<BehindTheScenes />} />
+        <Route
+          path="/behind-the-scenes"
+          element={<BehindTheScenes />}
+        />
+
+        {/* Administrator Login */}
+        <Route path="/admin/login" element={<Login />} />
+
+        {/* Protected CMS */}
+        <Route element={<ProtectedRoute />}>
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route index element={<Dashboard />} />
+          </Route>
+        </Route>
       </Routes>
 
-      <Footer />
-    </Router>
-  );
+      {!isAdmin && <Footer />}
+    </>
+  )
 }
 
-export default App;
+function App() {
+  return (
+    <Router>
+      <AuthProvider>
+        <AppContent />
+      </AuthProvider>
+    </Router>
+  )
+}
+
+export default App
