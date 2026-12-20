@@ -1,6 +1,11 @@
 
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import {
+  uploadFile,
+  getFileUrl,
+  deleteFile
+} from '../../lib/storage'
 
 function MusicManager() {
   const [releases, setReleases] = useState([])
@@ -16,8 +21,25 @@ function MusicManager() {
   const [releaseDate, setReleaseDate] = useState('')
   const [status, setStatus] = useState('draft')
 
+  const [artworkFile, setArtworkFile] = useState(null)
+  const [previewUrl, setPreviewUrl] = useState('')
+
+  useEffect(() => {
+    fetchReleases()
+  }, [])
+
+  useEffect(() => {
+    if (!artworkFile) return
+
+    const url = URL.createObjectURL(artworkFile)
+    setPreviewUrl(url)
+
+    return () => URL.revokeObjectURL(url)
+  }, [artworkFile])
+
   async function fetchReleases() {
     setLoading(true)
+    setError('')
 
     const { data, error } = await supabase
       .from('music_releases')
@@ -26,16 +48,30 @@ function MusicManager() {
 
     if (error) {
       setError(error.message)
+      setReleases([])
     } else {
-      setReleases(data || [])
+      const releasesWithArtwork = await Promise.all(
+        (data || []).map(async (release) => {
+          if (!release.cover_image) return release
+
+          try {
+            const artworkUrl = await getFileUrl(
+              'music-artwork',
+              release.cover_image
+            )
+
+            return { ...release, artworkUrl }
+          } catch {
+            return { ...release, artworkUrl: null }
+          }
+        })
+      )
+
+      setReleases(releasesWithArtwork)
     }
 
     setLoading(false)
   }
-
-  useEffect(() => {
-    fetchReleases()
-  }, [])
 
   function resetForm() {
     setEditingId(null)
@@ -44,6 +80,11 @@ function MusicManager() {
     setDescription('')
     setReleaseDate('')
     setStatus('draft')
+    setArtworkFile(null)
+    setPreviewUrl('')
+
+    const fileInput = document.getElementById('release-artwork')
+    if (fileInput) fileInput.value = ''
   }
 
   function handleEdit(release) {
@@ -53,6 +94,8 @@ function MusicManager() {
     setDescription(release.description || '')
     setReleaseDate(release.release_date || '')
     setStatus(release.status)
+    setArtworkFile(null)
+    setPreviewUrl(release.artworkUrl || '')
 
     setError('')
     setSuccess('')
@@ -63,12 +106,66 @@ function MusicManager() {
     })
   }
 
+  function handleArtworkChange(event) {
+    const file = event.target.files?.[0]
+
+    if (!file) return
+
+    const allowedTypes = [
+      'image/jpeg',
+      'image/png',
+      'image/webp'
+    ]
+
+    if (!allowedTypes.includes(file.type)) {
+      setError('Please select a JPG, PNG or WebP image.')
+      event.target.value = ''
+      return
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Artwork must not exceed 5 MB.')
+      event.target.value = ''
+      return
+    }
+
+    const image = new Image()
+    const imageUrl = URL.createObjectURL(file)
+
+    image.onload = () => {
+      URL.revokeObjectURL(imageUrl)
+
+      if (image.width !== 3000 || image.height !== 3000) {
+        setError(
+          `Artwork must be exactly 3000 × 3000 pixels. Your image is ${image.width} × ${image.height}.`
+        )
+        event.target.value = ''
+        return
+      }
+
+      setError('')
+      setArtworkFile(file)
+    }
+
+    image.onerror = () => {
+      URL.revokeObjectURL(imageUrl)
+      setError('Unable to read this image. Please select another.')
+      event.target.value = ''
+    }
+
+    image.src = imageUrl
+  }
+
   async function handleSubmit(event) {
     event.preventDefault()
 
     setSaving(true)
     setError('')
     setSuccess('')
+
+    let releaseId = editingId
+    let oldArtworkPath = null
+    let newArtworkPath = null
 
     const releaseData = {
       title: title.trim(),
@@ -78,22 +175,65 @@ function MusicManager() {
       status,
     }
 
-    let result
+    try {
+      if (editingId) {
+        const existingRelease = releases.find(
+          (release) => release.id === editingId
+        )
 
-    if (editingId) {
-      result = await supabase
-        .from('music_releases')
-        .update(releaseData)
-        .eq('id', editingId)
-    } else {
-      result = await supabase
-        .from('music_releases')
-        .insert(releaseData)
-    }
+        oldArtworkPath = existingRelease?.cover_image || null
 
-    if (result.error) {
-      setError(result.error.message)
-    } else {
+        const { error } = await supabase
+          .from('music_releases')
+          .update(releaseData)
+          .eq('id', editingId)
+
+        if (error) throw error
+      } else {
+        const { data, error } = await supabase
+          .from('music_releases')
+          .insert(releaseData)
+          .select()
+          .single()
+
+        if (error) throw error
+
+        releaseId = data.id
+      }
+
+      if (artworkFile) {
+        const uploadedFile = await uploadFile(
+          'music-artwork',
+          artworkFile,
+          `releases/${releaseId}`
+        )
+
+        newArtworkPath = uploadedFile.path
+
+        const { error } = await supabase
+          .from('music_releases')
+          .update({ cover_image: newArtworkPath })
+          .eq('id', releaseId)
+
+        if (error) {
+          try {
+            await deleteFile('music-artwork', newArtworkPath)
+          } catch (cleanupError) {
+            console.error('New artwork cleanup failed:', cleanupError)
+          }
+
+          throw error
+        }
+
+        if (oldArtworkPath) {
+          try {
+            await deleteFile('music-artwork', oldArtworkPath)
+          } catch (cleanupError) {
+            console.error('Old artwork cleanup failed:', cleanupError)
+          }
+        }
+      }
+
       setSuccess(
         editingId
           ? 'Music release updated successfully.'
@@ -102,14 +242,17 @@ function MusicManager() {
 
       resetForm()
       await fetchReleases()
-    }
 
-    setSaving(false)
+    } catch (err) {
+      setError(err.message || 'Unable to save the music release.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   async function handleDelete(release) {
     const confirmed = window.confirm(
-      `Are you sure you want to delete "${release.title}"? This will also delete all tracks linked to this release. This action cannot be undone.`
+      `Delete "${release.title}"? All its tracks will also be deleted. This cannot be undone.`
     )
 
     if (!confirmed) return
@@ -124,15 +267,23 @@ function MusicManager() {
 
     if (error) {
       setError(error.message)
-    } else {
-      setSuccess('Music release deleted successfully.')
-
-      if (editingId === release.id) {
-        resetForm()
-      }
-
-      await fetchReleases()
+      return
     }
+
+    if (release.cover_image) {
+      try {
+        await deleteFile('music-artwork', release.cover_image)
+      } catch (cleanupError) {
+        console.error('Artwork cleanup failed:', cleanupError)
+      }
+    }
+
+    if (editingId === release.id) {
+      resetForm()
+    }
+
+    setSuccess('Music release deleted successfully.')
+    await fetchReleases()
   }
 
   return (
@@ -209,6 +360,37 @@ function MusicManager() {
             </select>
           </div>
 
+          <div>
+            <label htmlFor="release-artwork">Cover artwork</label>
+            <input
+              id="release-artwork"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handleArtworkChange}
+            />
+
+            <p>
+              Required size: 3000 × 3000 pixels (square).
+              Maximum file size: 5 MB.
+            </p>
+          </div>
+
+          {previewUrl && (
+            <div>
+              <p>Artwork preview</p>
+              <img
+                src={previewUrl}
+                alt="Release artwork preview"
+                style={{
+                  width: '180px',
+                  height: '180px',
+                  objectFit: 'cover',
+                  borderRadius: '8px',
+                }}
+              />
+            </div>
+          )}
+
           {error && <p role="alert">{error}</p>}
           {success && <p role="status">{success}</p>}
 
@@ -243,6 +425,19 @@ function MusicManager() {
 
             {releases.map((release) => (
               <article key={release.id}>
+                {release.artworkUrl && (
+                  <img
+                    src={release.artworkUrl}
+                    alt={`${release.title} cover artwork`}
+                    style={{
+                      width: '140px',
+                      height: '140px',
+                      objectFit: 'cover',
+                      borderRadius: '8px',
+                    }}
+                  />
+                )}
+
                 <h3>{release.title}</h3>
                 <p>Type: {release.release_type}</p>
                 <p>Status: {release.status}</p>

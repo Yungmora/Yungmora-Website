@@ -1,24 +1,26 @@
 
 import { supabase } from './supabase'
 
-// Upload a file to one of the CMS storage buckets
+// Allowed CMS storage buckets
+const allowedBuckets = [
+  'music-artwork',
+  'music-audio',
+  'portfolio-media',
+  'behind-the-scenes'
+]
+
+// Upload a file
 export async function uploadFile(bucket, file, folder = '') {
   if (!file) {
     throw new Error('No file selected.')
   }
-
-  const allowedBuckets = [
-    'music-artwork',
-    'music-audio',
-    'portfolio-media',
-    'behind-the-scenes'
-  ]
 
   if (!allowedBuckets.includes(bucket)) {
     throw new Error('Invalid storage bucket.')
   }
 
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '-')
+
   const filePath = folder
     ? `${folder}/${Date.now()}-${safeName}`
     : `${Date.now()}-${safeName}`
@@ -35,17 +37,31 @@ export async function uploadFile(bucket, file, folder = '') {
   return data
 }
 
-// Get a public URL when the file is publicly readable
-export function getFileUrl(bucket, filePath) {
-  const { data } = supabase.storage
-    .from(bucket)
-    .getPublicUrl(filePath)
+// Generate a temporary secure URL for a private file
+export async function getFileUrl(bucket, filePath, expiresIn = 3600) {
+  if (!allowedBuckets.includes(bucket)) {
+    throw new Error('Invalid storage bucket.')
+  }
 
-  return data.publicUrl
+  if (!filePath) return null
+
+  const { data, error } = await supabase.storage
+    .from(bucket)
+    .createSignedUrl(filePath, expiresIn)
+
+  if (error) throw error
+
+  return data.signedUrl
 }
 
-// Delete a file from storage
+// Delete a file
 export async function deleteFile(bucket, filePath) {
+  if (!allowedBuckets.includes(bucket)) {
+    throw new Error('Invalid storage bucket.')
+  }
+
+  if (!filePath) return false
+
   const { error } = await supabase.storage
     .from(bucket)
     .remove([filePath])
