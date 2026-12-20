@@ -22,6 +22,7 @@ import { AuthProvider } from './admin/context/AuthContext'
 import ProtectedRoute from './admin/components/ProtectedRoute'
 import AdminLayout from './admin/layouts/AdminLayout'
 import Dashboard from './admin/pages/Dashboard'
+import PortfolioManager from './admin/pages/PortfolioManager'
 import Login from './admin/pages/Login'
 import ManagementPage from './admin/pages/ManagementPage'
 import MusicManager from './admin/pages/MusicManager'
@@ -78,15 +79,7 @@ function AppContent() {
             />
 
             {/* Portfolio Manager */}
-            <Route
-              path="portfolio"
-              element={
-                <ManagementPage
-                  title="Portfolio Manager"
-                  description="Manage your projects, production credits and professional experience."
-                />
-              }
-            />
+            <Route path="portfolio" element={<PortfolioManager />} />
 
             {/* Media Manager */}
             <Route
