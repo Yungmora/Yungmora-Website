@@ -26,6 +26,7 @@ import PortfolioManager from './admin/pages/PortfolioManager'
 import Login from './admin/pages/Login'
 import ManagementPage from './admin/pages/ManagementPage'
 import MusicManager from './admin/pages/MusicManager'
+import MediaManager from './admin/pages/MediaManager'
 
 const ScrollToTop = () => {
   const { pathname } = useLocation()
@@ -81,16 +82,8 @@ function AppContent() {
             {/* Portfolio Manager */}
             <Route path="portfolio" element={<PortfolioManager />} />
 
-            {/* Media Manager */}
-            <Route
-              path="media"
-              element={
-                <ManagementPage
-                  title="Media Manager"
-                  description="Manage your studio photos, videos and behind-the-scenes content."
-                />
-              }
-            />
+           {/* Media Manager */}
+<Route path="media" element={<MediaManager />} />
 
             {/* Services Manager */}
             <Route
