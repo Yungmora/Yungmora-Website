@@ -23,6 +23,7 @@ import ProtectedRoute from './admin/components/ProtectedRoute'
 import AdminLayout from './admin/layouts/AdminLayout'
 import Dashboard from './admin/pages/Dashboard'
 import Login from './admin/pages/Login'
+import ManagementPage from './admin/pages/ManagementPage'
 
 const ScrollToTop = () => {
   const { pathname } = useLocation()
@@ -64,11 +65,72 @@ function AppContent() {
         <Route path="/admin/login" element={<Login />} />
 
         {/* Protected CMS */}
-        <Route element={<ProtectedRoute />}>
-          <Route path="/admin" element={<AdminLayout />}>
-            <Route index element={<Dashboard />} />
-          </Route>
-        </Route>
+       {/* Protected CMS */}
+<Route element={<ProtectedRoute />}>
+  <Route path="/admin" element={<AdminLayout />}>
+    <Route index element={<Dashboard />} />
+
+    <Route
+      path="music"
+      element={
+        <ManagementPage
+          title="Music Manager"
+          description="Manage your releases, tracks and music catalogue."
+        />
+      }
+    />
+
+    <Route
+      path="portfolio"
+      element={
+        <ManagementPage
+          title="Portfolio Manager"
+          description="Manage your projects, production credits and professional experience."
+        />
+      }
+    />
+
+    <Route
+      path="media"
+      element={
+        <ManagementPage
+          title="Media Manager"
+          description="Manage your studio photos, videos and behind-the-scenes content."
+        />
+      }
+    />
+
+    <Route
+      path="services"
+      element={
+        <ManagementPage
+          title="Services Manager"
+          description="Manage your recording, production, mixing and mastering services."
+        />
+      }
+    />
+
+    <Route
+      path="homepage"
+      element={
+        <ManagementPage
+          title="Homepage Manager"
+          description="Manage your homepage content, featured sections and genre poll."
+        />
+      }
+    />
+
+    <Route
+      path="feedback"
+      element={
+        <ManagementPage
+          title="Feedback & Enquiries"
+          description="Manage client feedback, testimonials and incoming enquiries."
+        />
+      }
+    />
+   </Route>
+</Route>
       </Routes>
 
       {!isAdmin && <Footer />}
