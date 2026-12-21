@@ -19,6 +19,8 @@ function MusicManager() {
   const [releaseType, setReleaseType] = useState('single')
   const [description, setDescription] = useState('')
   const [releaseDate, setReleaseDate] = useState('')
+  const [purchasePrice, setPurchasePrice] = useState('')
+  const [currency, setCurrency] = useState('NGN')
   const [status, setStatus] = useState('draft')
   const [artworkFile, setArtworkFile] = useState(null)
   const [previewUrl, setPreviewUrl] = useState('')
@@ -141,6 +143,8 @@ function MusicManager() {
     setReleaseType('single')
     setDescription('')
     setReleaseDate('')
+    setPurchasePrice('')
+    setCurrency('NGN')
     setStatus('draft')
     setArtworkFile(null)
     setPreviewUrl('')
@@ -155,6 +159,10 @@ function MusicManager() {
     setReleaseType(release.release_type)
     setDescription(release.description || '')
     setReleaseDate(release.release_date || '')
+    setPurchasePrice(
+      release.purchase_price == null ? '' : String(release.purchase_price)
+    )
+    setCurrency(release.currency || 'NGN')
     setStatus(release.status)
     setArtworkFile(null)
     setPreviewUrl(release.artworkUrl || '')
@@ -225,11 +233,25 @@ function MusicManager() {
     let oldArtworkPath = null
     let newArtworkPath = null
 
+    const parsedPurchasePrice =
+      purchasePrice.trim() === '' ? null : Number(purchasePrice)
+
+    if (
+      parsedPurchasePrice !== null &&
+      (!Number.isFinite(parsedPurchasePrice) || parsedPurchasePrice < 0)
+    ) {
+      setError('Price must be a valid amount greater than or equal to zero, or left blank.')
+      setSaving(false)
+      return
+    }
+
     const releaseData = {
       title: title.trim(),
       release_type: releaseType,
       description: description.trim() || null,
       release_date: releaseDate || null,
+      purchase_price: parsedPurchasePrice,
+      currency,
       status
     }
 
@@ -690,6 +712,34 @@ function MusicManager() {
           </div>
 
           <div>
+            <label htmlFor="release-price">Price (optional)</label>
+            <input
+              id="release-price"
+              type="number"
+              min="0"
+              step="0.01"
+              value={purchasePrice}
+              onChange={(event) => setPurchasePrice(event.target.value)}
+              placeholder="Leave blank if not for sale"
+            />
+            <p>Leave this empty until you have confirmed the selling price.</p>
+          </div>
+
+          <div>
+            <label htmlFor="release-currency">Price currency</label>
+            <select
+              id="release-currency"
+              value={currency}
+              onChange={(event) => setCurrency(event.target.value)}
+            >
+              <option value="NGN">NGN — Nigerian Naira</option>
+              <option value="USD">USD — US Dollar</option>
+              <option value="GBP">GBP — British Pound</option>
+              <option value="EUR">EUR — Euro</option>
+            </select>
+          </div>
+
+          <div>
             <label htmlFor="release-status">Publishing status</label>
             <select
               id="release-status"
@@ -782,6 +832,14 @@ function MusicManager() {
                 <h3>{release.title}</h3>
                 <p>Type: {release.release_type}</p>
                 <p>Status: {release.status}</p>
+                <p>
+                  Price:{' '}
+                  {release.purchase_price == null
+                    ? 'Not set'
+                    : `${release.currency || 'NGN'} ${Number(
+                        release.purchase_price
+                      ).toLocaleString()}`}
+                </p>
                 <p>
                   Release date: {release.release_date || 'Not specified'}
                 </p>

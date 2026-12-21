@@ -24,9 +24,11 @@ import AdminLayout from './admin/layouts/AdminLayout'
 import Dashboard from './admin/pages/Dashboard'
 import PortfolioManager from './admin/pages/PortfolioManager'
 import Login from './admin/pages/Login'
-import ManagementPage from './admin/pages/ManagementPage'
 import MusicManager from './admin/pages/MusicManager'
 import MediaManager from './admin/pages/MediaManager'
+import ServicesManager from './admin/pages/ServicesManager'
+import HomepageManager from './admin/pages/HomepageManager'
+import FeedbackManager from './admin/pages/FeedbackManager'
 
 const ScrollToTop = () => {
   const { pathname } = useLocation()
@@ -74,49 +76,22 @@ function AppContent() {
             <Route index element={<Dashboard />} />
 
             {/* Music Manager */}
-            <Route
-              path="music"
-              element={<MusicManager />}
-            />
+            <Route path="music" element={<MusicManager />} />
 
             {/* Portfolio Manager */}
             <Route path="portfolio" element={<PortfolioManager />} />
 
-           {/* Media Manager */}
-<Route path="media" element={<MediaManager />} />
+            {/* Media Manager */}
+            <Route path="media" element={<MediaManager />} />
 
             {/* Services Manager */}
-            <Route
-              path="services"
-              element={
-                <ManagementPage
-                  title="Services Manager"
-                  description="Manage your recording, production, mixing and mastering services."
-                />
-              }
-            />
+            <Route path="services" element={<ServicesManager />} />
 
             {/* Homepage Manager */}
-            <Route
-              path="homepage"
-              element={
-                <ManagementPage
-                  title="Homepage Manager"
-                  description="Manage your homepage content, featured sections and genre poll."
-                />
-              }
-            />
+            <Route path="homepage" element={<HomepageManager />} />
 
             {/* Feedback & Enquiries */}
-            <Route
-              path="feedback"
-              element={
-                <ManagementPage
-                  title="Feedback & Enquiries"
-                  description="Manage client feedback, testimonials and incoming enquiries."
-                />
-              }
-            />
+            <Route path="feedback" element={<FeedbackManager />} />
           </Route>
         </Route>
       </Routes>

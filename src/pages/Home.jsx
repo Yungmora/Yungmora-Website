@@ -1,6 +1,7 @@
 
 import { Link } from "react-router-dom";
 import { useState, useEffect } from "react";
+import { supabase } from "../lib/supabase";
 
 const publicAsset = (path) =>
   `${import.meta.env.BASE_URL}${path
@@ -34,6 +35,50 @@ const reasons = [
 const genreSubmissionUrl =
   "https://script.google.com/macros/s/AKfycbxWXSSqV8kc7_UoY4fnyLKa2FR3Pij-RbBmsNjXhCajHGJck69oUPrFEXJsGgVx3EJN/exec";
 
+const formatServicePrice = (service) => {
+  if (service.starting_price === null || service.starting_price === undefined) {
+    return "Custom Quote";
+  }
+
+  const currency = service.currency || "NGN";
+  const formatted = new Intl.NumberFormat("en-NG", {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 0
+  }).format(Number(service.starting_price));
+
+  return `From ${formatted}`;
+};
+
+const getEnquiryServiceValue = (title = "") => {
+  const normalized = title.toLowerCase();
+
+  if (normalized.includes("music production") || normalized.includes("beat")) {
+    return "Beat Production";
+  }
+
+  if (
+    normalized.includes("recording") &&
+    normalized.includes("mixing") &&
+    normalized.includes("mastering")
+  ) {
+    return "Recording, Mixing and Mastering";
+  }
+
+  if (normalized.includes("recording")) {
+    return "Recording Session";
+  }
+
+  if (normalized.includes("mixing") && normalized.includes("mastering")) {
+    return "Mixing and Mastering";
+  }
+
+  if (normalized.includes("mixing")) return "Mixing";
+  if (normalized.includes("mastering")) return "Mastering";
+
+  return title;
+};
+
 const Home = () => {
   const [preferences, setPreferences] = useState([]);
   const [otherGenre, setOtherGenre] = useState("");
@@ -44,6 +89,41 @@ const Home = () => {
   const [statusType, setStatusType] = useState("");
   const [pollResults, setPollResults] = useState(null);
   const [resultsLoading, setResultsLoading] = useState(true);
+  const [homepageContent, setHomepageContent] = useState({});
+  const [publishedServices, setPublishedServices] = useState([]);
+
+  const loadHomepageContent = async () => {
+    try {
+      const [homepageResult, servicesResult] = await Promise.all([
+        supabase
+          .from("homepage_content")
+          .select("section_key, content")
+          .eq("status", "published"),
+
+        supabase
+          .from("services")
+          .select("id, title, description, starting_price, currency, pricing_note, service_features, display_order")
+          .eq("status", "published")
+          .order("display_order", { ascending: true })
+      ]);
+
+      if (!homepageResult.error) {
+        const sections = {};
+
+        (homepageResult.data || []).forEach((record) => {
+          sections[record.section_key] = record.content || {};
+        });
+
+        setHomepageContent(sections);
+      }
+
+      if (!servicesResult.error) {
+        setPublishedServices(servicesResult.data || []);
+      }
+    } catch (error) {
+      console.error("Homepage CMS content could not be loaded:", error);
+    }
+  };
 
   const handleGenreChange = (genre) => {
     setPreferences((current) =>
@@ -90,6 +170,7 @@ const Home = () => {
 
   useEffect(() => {
     loadPollResults();
+    loadHomepageContent();
   }, []);
 
   const handleSubmit = async () => {
@@ -152,28 +233,34 @@ const Home = () => {
     }
   };
 
+  const hero = homepageContent.hero || {};
+  const featuredAlbum = homepageContent.featured_album || {};
+  const servicesIntro = homepageContent.services_intro || {};
+  const bookingInfo = homepageContent.booking_info || {};
+  const genrePoll = homepageContent.genre_poll || {};
+  const finalCta = homepageContent.final_cta || {};
+
   return (
     <main className="home-page">
 
       {/* Hero */}
       <section className="hero">
-        <span className="hero-label">MUSIC • CREATIVITY • SOUND</span>
+        <span className="hero-label">{hero.label || "MUSIC • CREATIVITY • SOUND"}</span>
 
-        <h1>Welcome to Yung Mora's World of Sound</h1>
+        <h1>{hero.heading || "Welcome to Yung Mora's World of Sound"}</h1>
 
         <p>
-          Where sound meets identity. Discover original beats,
-          explore music projects and experience professional
-          music production, recording and sound engineering.
+          {hero.description ||
+            "Where sound meets identity. Discover original beats, explore music projects and experience professional music production, recording and sound engineering."}
         </p>
 
         <div className="hero-buttons">
           <Link to="/music" className="btn primary">
-            Explore My Music
+            {hero.primary_button || "Explore My Music"}
           </Link>
 
           <Link to="/contact" className="btn secondary">
-            Work With Me
+            {hero.secondary_button || "Work With Me"}
           </Link>
         </div>
       </section>
@@ -181,46 +268,44 @@ const Home = () => {
       {/* Featured Album */}
       <section className="home-section current-project">
         <div className="section-heading">
-          <span className="section-label">THE NEXT CHAPTER</span>
-          <h2>Introducing PACE SETTER</h2>
+          <span className="section-label">{featuredAlbum.section_label || "THE NEXT CHAPTER"}</span>
+          <h2>{featuredAlbum.section_heading || "Introducing PACE SETTER"}</h2>
           <p>
-            A new musical chapter shaped by different sounds,
-            moods and creative experiences.
+            {featuredAlbum.section_description ||
+              "A new musical chapter shaped by different sounds, moods and creative experiences."}
           </p>
         </div>
 
         <div className="project-card project-card-featured">
           <div className="project-artwork project-artwork-featured">
             <img
-              src={publicAsset("images/hero.png")}
-              alt="PACE SETTER — upcoming album by Yung Mora"
+              src={publicAsset(featuredAlbum.artwork_path || "images/hero.png")}
+              alt={`${featuredAlbum.album_title || "PACE SETTER"} — album by Yung Mora`}
             />
             <div className="project-artwork-overlay">
               <span>YUNG MORA</span>
-              <strong>PACE SETTER</strong>
-              <span>THE UPCOMING ALBUM</span>
+              <strong>{featuredAlbum.album_title || "PACE SETTER"}</strong>
+              <span>{featuredAlbum.album_status || "THE UPCOMING ALBUM"}</span>
             </div>
           </div>
 
           <div className="project-details project-details-featured">
-            <span className="project-status">UPCOMING ALBUM</span>
+            <span className="project-status">{featuredAlbum.album_status || "UPCOMING ALBUM"}</span>
 
-            <h3>PACE SETTER</h3>
+            <h3>{featuredAlbum.album_title || "PACE SETTER"}</h3>
 
             <p>
-              Every sound has a story. Every mood has a rhythm.
-              PACE SETTER brings together different musical
-              directions and creative expressions in one project.
+              {featuredAlbum.album_description ||
+                "Every sound has a story. Every mood has a rhythm. PACE SETTER brings together different musical directions and creative expressions in one project."}
             </p>
 
             <p>
-              This is the next chapter of my journey as a producer
-              and artist. More than an album, it's a statement
-              of sound, identity and creative evolution.
+              {featuredAlbum.album_story ||
+                "This is the next chapter of my journey as a producer and artist. More than an album, it's a statement of sound, identity and creative evolution."}
             </p>
 
             <Link to="/music" className="btn primary">
-              Explore My Music
+              {featuredAlbum.button_text || "Explore My Music"}
             </Link>
           </div>
         </div>
@@ -229,16 +314,54 @@ const Home = () => {
       {/* Services */}
       <section className="home-section services-section">
         <div className="section-heading">
-          <span className="section-label">PROFESSIONAL SERVICES</span>
-          <h2>Bring Your Sound to Life</h2>
+          <span className="section-label">{servicesIntro.section_label || "PROFESSIONAL SERVICES"}</span>
+          <h2>{servicesIntro.heading || "Bring Your Sound to Life"}</h2>
           <p>
-            Whether you're starting with an idea, recording a song,
-            or preparing a finished track for release, let's get
-            your sound where it needs to be.
+            {servicesIntro.description ||
+              "Whether you're starting with an idea, recording a song, or preparing a finished track for release, let's get your sound where it needs to be."}
           </p>
         </div>
 
         <div className="services-grid">
+          {publishedServices.length > 0 ? (
+            publishedServices.map((service, index) => (
+              <article className="service-card" key={service.id}>
+                <span className="service-number">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+
+                <h3>{service.title}</h3>
+                <p>{service.description}</p>
+
+                {Array.isArray(service.service_features) &&
+                  service.service_features.length > 0 && (
+                    <ul>
+                      {service.service_features.map((feature, featureIndex) => (
+                        <li key={`${service.title}-${featureIndex}`}>{feature}</li>
+                      ))}
+                    </ul>
+                  )}
+
+                <div className="service-price">
+                  <strong>{formatServicePrice(service)}</strong>
+                  <span>
+                    {service.pricing_note ||
+                      "Final quotation depends on your project requirements."}
+                  </span>
+                </div>
+
+                <Link
+                  to="/contact"
+                  className="service-link"
+                  state={{ service: getEnquiryServiceValue(service.title) }}
+                >
+                  Enquire About This Service →
+                </Link>
+              </article>
+            ))
+          ) : (
+            <>
+
 
           <article className="service-card">
             <span className="service-number">01</span>
@@ -324,93 +447,83 @@ const Home = () => {
             </Link>
           </article>
 
+                  </>
+          )}
         </div>
 
         <div className="services-cta">
           <p>
-            Have a unique project or need more than one service?
-            Let's discuss your vision and find the right approach.
+            {servicesIntro.cta_description ||
+              "Have a unique project or need more than one service? Let's discuss your vision and find the right approach."}
           </p>
           <Link to="/contact" className="btn primary">
-            Start a Project Enquiry
+            {servicesIntro.cta_button || "Start a Project Enquiry"}
           </Link>
         </div>
 
         {/* Flexible Booking and Pricing */}
         <div className="service-booking-info">
           <div className="section-heading">
-            <span className="section-label">FLEXIBLE BOOKING</span>
-            <h2>Professional Services, Your Way</h2>
+            <span className="section-label">{bookingInfo.section_label || "FLEXIBLE BOOKING"}</span>
+            <h2>{bookingInfo.heading || "Professional Services, Your Way"}</h2>
             <p>
-              Every project is different. Final quotations are
-              tailored to your requirements, location and budget.
+              {bookingInfo.description ||
+                "Every project is different. Final quotations are tailored to your requirements, location and budget."}
             </p>
           </div>
 
           <div className="services-grid">
             <article className="service-card">
-              <h3>Studio Bookings</h3>
+              <h3>{bookingInfo.studio_title || "Studio Bookings"}</h3>
               <p>
-                Visit the studio for recording and production
-                sessions under an agreed booking arrangement.
+                {bookingInfo.studio_description ||
+                  "Visit the studio for recording and production sessions under an agreed booking arrangement."}
               </p>
             </article>
 
             <article className="service-card">
-              <h3>On-Location Services</h3>
+              <h3>{bookingInfo.location_title || "On-Location Services"}</h3>
               <p>
-                Services can be arranged at your preferred
-                location. Transport, setup and other logistics
-                may affect the final quotation.
+                {bookingInfo.location_description ||
+                  "Services can be arranged at your preferred location. Transport, setup and other logistics may affect the final quotation."}
               </p>
             </article>
 
             <article className="service-card">
-              <h3>Remote Collaboration</h3>
+              <h3>{bookingInfo.remote_title || "Remote Collaboration"}</h3>
               <p>
-                Work with me remotely on music production,
-                recording support, mixing and mastering.
-                Deliverables and collaboration requirements
-                determine the final quote.
+                {bookingInfo.remote_description ||
+                  "Work with me remotely on music production, recording support, mixing and mastering. Deliverables and collaboration requirements determine the final quote."}
               </p>
             </article>
           </div>
 
           <div className="service-pricing-note">
-            <h3>Flexible Pricing for Independent Artists</h3>
+            <h3>{bookingInfo.pricing_title || "Flexible Pricing for Independent Artists"}</h3>
             <p>
-              Working with a smaller budget? Let's discuss
-              a practical arrangement. Depending on your
-              requirements, we can adjust the project scope,
-              session duration or deliverables to suit your
-              budget without compromising professional standards.
+              {bookingInfo.pricing_description ||
+                "Working with a smaller budget? Let's discuss a practical arrangement. Depending on your requirements, we can adjust the project scope, session duration or deliverables to suit your budget without compromising professional standards."}
             </p>
             <p>
-              Prices are starting references, not fixed
-              quotations. Additional travel, equipment setup,
-              accommodation and logistics costs may apply
-              where necessary.
+              {bookingInfo.additional_costs ||
+                "Prices are starting references, not fixed quotations. Additional travel, equipment setup, accommodation and logistics costs may apply where necessary."}
             </p>
           </div>
 
           <div className="service-payment-note">
-            <h3>Booking & Payment</h3>
+            <h3>{bookingInfo.payment_title || "Booking & Payment"}</h3>
             <p>
-              A 50% deposit confirms your booking. For larger
-              projects, milestone payments may be arranged.
-              The remaining balance is payable before final
-              delivery of unwatermarked files.
+              {bookingInfo.payment_description ||
+                "A 50% deposit confirms your booking. For larger projects, milestone payments may be arranged. The remaining balance is payable before final delivery of unwatermarked files."}
             </p>
             <p>
-              Project scope, included revisions, deliverables
-              and payment arrangements are agreed before work
-              begins. Simple projects may use a 50/50 payment
-              arrangement.
+              {bookingInfo.payment_details ||
+                "Project scope, included revisions, deliverables and payment arrangements are agreed before work begins. Simple projects may use a 50/50 payment arrangement."}
             </p>
           </div>
 
           <Link to="/contact" className="btn primary">
-            Discuss Your Project
+            {bookingInfo.button_text || "Discuss Your Project"}
           </Link>
         </div>
       </section>
@@ -418,16 +531,15 @@ const Home = () => {
       {/* Community Genre Poll */}
       <section className="home-section genres">
         <div className="section-heading">
-          <span className="section-label">THE MUSIC COMMUNITY</span>
-          <h2>What's Your Sound?</h2>
+          <span className="section-label">{genrePoll.section_label || "THE MUSIC COMMUNITY"}</span>
+          <h2>{genrePoll.heading || "What's Your Sound?"}</h2>
           <p>
-            Music speaks differently to everybody.
-            Vote for the genres you love and tell us what makes
-            them special to you.
+            {genrePoll.description ||
+              "Music speaks differently to everybody. Vote for the genres you love and tell us what makes them special to you."}
           </p>
         </div>
 
-        <h3>Your favorite genres</h3>
+        <h3>{genrePoll.genres_heading || "Your favorite genres"}</h3>
 
         <div className="genre-grid">
           {genres.map((genre) => (
@@ -453,9 +565,10 @@ const Home = () => {
           />
         </div>
 
-        <h3>What makes you love your genre?</h3>
+        <h3>{genrePoll.reasons_heading || "What makes you love your genre?"}</h3>
         <p>
-          Pick what connects with you. There are no wrong answers.
+          {genrePoll.reasons_description ||
+            "Pick what connects with you. There are no wrong answers."}
         </p>
 
         <div className="genre-grid">
@@ -473,7 +586,7 @@ const Home = () => {
 
         <div className="other-genre">
           <label htmlFor="genreComment">
-            Want to say more? (Optional)
+            {genrePoll.comment_label || "Want to say more? (Optional)"}
           </label>
           <textarea
             id="genreComment"
@@ -496,7 +609,7 @@ const Home = () => {
           onClick={handleSubmit}
           disabled={isSubmitting}
         >
-          {isSubmitting ? "Sending Your Vote..." : "Cast Your Vote"}
+          {isSubmitting ? "Sending Your Vote..." : (genrePoll.vote_button || "Cast Your Vote")}
         </button>
 
         {status && (
@@ -521,9 +634,9 @@ const Home = () => {
         {/* Community Results - vertical column chart */}
         <div className="poll-results" style={{ marginTop: "50px" }}>
           <div className="section-heading">
-            <span className="section-label">COMMUNITY VIBE CHECK</span>
-            <h2>What Everyone's Listening To</h2>
-            <p>See which sounds are connecting with the community.</p>
+            <span className="section-label">{genrePoll.results_label || "COMMUNITY VIBE CHECK"}</span>
+            <h2>{genrePoll.results_heading || "What Everyone's Listening To"}</h2>
+            <p>{genrePoll.results_description || "See which sounds are connecting with the community."}</p>
           </div>
 
           {resultsLoading && <p>Loading community results...</p>}
@@ -640,13 +753,13 @@ const Home = () => {
 
       {/* Final Call to Action */}
       <section className="home-cta">
-        <h2>Let's Create Something That Lasts.</h2>
+        <h2>{finalCta.heading || "Let's Create Something That Lasts."}</h2>
         <p>
-          Have a project in mind? Let's turn your musical ideas
-          into something worth listening to.
+          {finalCta.description ||
+            "Have a project in mind? Let's turn your musical ideas into something worth listening to."}
         </p>
         <Link to="/contact" className="btn primary">
-          Get In Touch
+          {finalCta.button_text || "Get In Touch"}
         </Link>
       </section>
 

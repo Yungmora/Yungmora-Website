@@ -1,5 +1,7 @@
 
 import { useLocation } from "react-router-dom";
+import { useState } from "react";
+import { supabase } from "../lib/supabase";
 
 const Contact = () => {
   const location = useLocation();
@@ -8,24 +10,31 @@ const Contact = () => {
     "https://script.google.com/macros/s/AKfycbxWXSSqV8kc7_UoY4fnyLKa2FR3Pij-RbBmsNjXhCajHGJck69oUPrFEXJsGgVx3EJN/exec";
 
   const whatsappNumber = "2349052297452";
-
   const selectedService = location.state?.service || "";
 
-  const handleEnquiry = (event) => {
+  const [enquiryMessage, setEnquiryMessage] = useState("");
+  const [feedbackMessage, setFeedbackMessage] = useState("");
+  const [submittingEnquiry, setSubmittingEnquiry] = useState(false);
+  const [submittingFeedback, setSubmittingFeedback] = useState(false);
+  const [whatsappLink, setWhatsappLink] = useState("");
+
+  async function handleEnquiry(event) {
     event.preventDefault();
 
-    const form = event.target;
+    const form = event.currentTarget;
 
-    const name = form.name.value;
-    const service = form.service.value;
-    const bookingLocation = form.bookingLocation.value;
-    const project = form.project.value;
-    const budget = form.budget.value;
-    const timeline = form.timeline.value;
+    const name = form.elements.name.value.trim();
+    const email = form.elements.email.value.trim();
+    const service = form.elements.service.value;
+    const bookingLocation = form.elements.bookingLocation.value;
+    const project = form.elements.project.value.trim();
+    const budget = form.elements.budget.value.trim();
+    const timeline = form.elements.timeline.value.trim();
 
     const message = `Hello Yung Mora, I'm interested in your services.
 
 Name: ${name}
+Email: ${email || "Not provided"}
 Service: ${service}
 Booking Preference: ${bookingLocation}
 Project Details: ${project}
@@ -38,8 +47,93 @@ Thank you.`;
 
     const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
 
-    window.open(whatsappUrl, "_blank", "noopener,noreferrer");
-  };
+    setSubmittingEnquiry(true);
+    setEnquiryMessage("");
+    setWhatsappLink("");
+
+    // Open a tab immediately to avoid browser popup blocking.
+    const whatsappWindow = window.open("about:blank", "_blank");
+
+    if (whatsappWindow) {
+      whatsappWindow.opener = null;
+    }
+
+    try {
+      const { error } = await supabase
+        .from("enquiries")
+        .insert({
+          sender_name: name,
+          sender_email: email || null,
+          subject: `${service} enquiry`,
+          message,
+          service_interest: service,
+          status: "new"
+        });
+
+      if (error) throw error;
+
+      setEnquiryMessage(
+        "Your enquiry has been saved successfully. You can now send it through WhatsApp."
+      );
+
+      if (whatsappWindow && !whatsappWindow.closed) {
+        whatsappWindow.location.href = whatsappUrl;
+      } else {
+        setWhatsappLink(whatsappUrl);
+      }
+
+      form.reset();
+    } catch (error) {
+      if (whatsappWindow && !whatsappWindow.closed) {
+        whatsappWindow.close();
+      }
+
+      setEnquiryMessage(
+        error.message || "Unable to submit your enquiry. Please try again."
+      );
+    } finally {
+      setSubmittingEnquiry(false);
+    }
+  }
+
+  async function handleFeedback(event) {
+    event.preventDefault();
+
+    const form = event.currentTarget;
+
+    const clientName = form.elements.clientName.value.trim();
+    const feedback = form.elements.feedback.value.trim();
+    const ratingValue = form.elements.rating.value;
+
+    setSubmittingFeedback(true);
+    setFeedbackMessage("");
+
+    try {
+      const { error } = await supabase
+        .from("client_feedback")
+        .insert({
+          client_name: clientName,
+          feedback,
+          rating: ratingValue ? Number(ratingValue) : null,
+          status: "draft",
+          is_featured: false
+        });
+
+      if (error) throw error;
+
+      setFeedbackMessage(
+        "Thank you! Your feedback has been submitted and is awaiting review."
+      );
+
+      form.reset();
+    } catch (error) {
+      setFeedbackMessage(
+        error.message || "Unable to submit your feedback. Please try again."
+      );
+    } finally {
+      setSubmittingFeedback(false);
+    }
+  }
 
   return (
     <div className="contact-container">
@@ -128,6 +222,12 @@ Thank you.`;
             required
           />
 
+          <input
+            type="email"
+            name="email"
+            placeholder="Your Email Address (Optional)"
+          />
+
           <select
             name="service"
             required
@@ -180,15 +280,31 @@ Thank you.`;
             placeholder="When do you need the project? (Optional)"
           />
 
-          <button type="submit">
-            Request a Quotation on WhatsApp
+          <button type="submit" disabled={submittingEnquiry}>
+            {submittingEnquiry
+              ? "Submitting Enquiry..."
+              : "Request a Quotation on WhatsApp"}
           </button>
         </form>
 
+        {enquiryMessage && (
+          <p role="status" aria-live="polite">
+            {enquiryMessage}
+          </p>
+        )}
+
+        {whatsappLink && (
+          <p>
+            <a href={whatsappLink} target="_blank" rel="noopener noreferrer">
+              Continue to WhatsApp and send your enquiry
+            </a>
+          </p>
+        )}
+
         <p>
-          Your enquiry will open in WhatsApp, where you can review
-          and send your message. No booking is confirmed until the
-          project details, quotation and payment arrangements are agreed.
+          Your enquiry is saved in our system before WhatsApp opens.
+          No booking is confirmed until the project details, quotation
+          and payment arrangements are agreed.
         </p>
       </section>
 
@@ -274,27 +390,58 @@ Thank you.`;
           Your feedback helps us grow and serve artists better.
         </p>
 
-        <a
-          href={feedbackUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          style={{
-            display: "inline-block",
-            marginTop: "20px",
-            padding: "14px 30px",
-            background: "#ff00a8",
-            color: "#fff",
-            textDecoration: "none",
-            borderRadius: "30px",
-            fontWeight: "600",
-            transition: "0.3s"
-          }}
-        >
-          Leave Client Feedback
-        </a>
+        <form onSubmit={handleFeedback} className="client-enquiry-form">
+          <input
+            type="text"
+            name="clientName"
+            placeholder="Your Name or Artist Name"
+            required
+          />
 
-        <p style={{ fontSize: "13px", color: "#888", marginTop: "20px" }}>
-          Your feedback is valuable to us. Thank you for your support.
+          <select name="rating" defaultValue="">
+            <option value="">Select a Rating (Optional)</option>
+            <option value="5">5 - Excellent</option>
+            <option value="4">4 - Very Good</option>
+            <option value="3">3 - Good</option>
+            <option value="2">2 - Fair</option>
+            <option value="1">1 - Poor</option>
+          </select>
+
+          <textarea
+            name="feedback"
+            placeholder="Tell us about your experience working with Yung Mora..."
+            rows="5"
+            required
+          />
+
+          <button type="submit" disabled={submittingFeedback}>
+            {submittingFeedback
+              ? "Submitting Feedback..."
+              : "Submit Client Feedback"}
+          </button>
+        </form>
+
+        {feedbackMessage && (
+          <p role="status" aria-live="polite">
+            {feedbackMessage}
+          </p>
+        )}
+
+        <p style={{ color: "#aaa", marginTop: "20px" }}>
+          Feedback is reviewed before publication. Your submission
+          will not appear publicly until approved.
+        </p>
+
+        <p style={{ marginTop: "20px" }}>
+          Prefer the existing feedback form?
+          {" "}
+          <a
+            href={feedbackUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Use the alternative feedback form
+          </a>
         </p>
       </section>
     </div>

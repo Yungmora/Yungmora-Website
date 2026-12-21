@@ -1,16 +1,7 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import artwork from "../assets/afrobeat-cover.jpg";
-import beat from "../assets/vibe-mosaic.mp3";
-
-const silentSpeechTracks = [
-  { title: "Action Speaking", file: "Action Speaking.mp3" },
-  { title: "Feeling Fly", file: "Feeling Fly.mp3" },
-  { title: "Possessed", file: "Possessed.mp3" },
-  { title: "Slow Rhythm", file: "Slow Rhythm.mp3" },
-  { title: "Unbreakable", file: "Unbreakable.mp3" },
-];
+import { supabase } from "../lib/supabase";
+import { getFileUrl } from "../lib/storage";
 
 const publicAsset = (path) =>
   `${import.meta.env.BASE_URL}${path
@@ -18,16 +9,139 @@ const publicAsset = (path) =>
     .map((part) => encodeURIComponent(part))
     .join("/")}`;
 
-const Music = () => {
-  const [activeProject, setActiveProject] = useState(null);
-  const [selectedTrack, setSelectedTrack] = useState(
-    silentSpeechTracks[0]
-  );
+const formatReleaseType = (value) => {
+  if (!value) return "MUSIC RELEASE";
+  return value.replace(/[-_]/g, " ").toUpperCase();
+};
 
-  const selectProject = (project) => {
-    setActiveProject((current) =>
-      current === project ? null : project
+const formatPrice = (price, currency) => {
+  if (price == null || price === "") return null;
+
+  try {
+    return new Intl.NumberFormat("en-NG", {
+      style: "currency",
+      currency: currency || "NGN",
+      maximumFractionDigits: 2,
+    }).format(Number(price));
+  } catch {
+    return `${currency || "NGN"} ${price}`;
+  }
+};
+
+const Music = () => {
+  const [releases, setReleases] = useState([]);
+  const [loadingReleases, setLoadingReleases] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [activeReleaseId, setActiveReleaseId] = useState(null);
+  const [selectedTracks, setSelectedTracks] = useState({});
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadPublishedMusic = async () => {
+      setLoadingReleases(true);
+      setLoadError("");
+
+      try {
+        const { data: releaseData, error: releaseError } = await supabase
+          .from("music_releases")
+          .select(
+            "id, title, release_type, description, cover_image, release_date, purchase_price, currency"
+          )
+          .eq("status", "published")
+          .order("created_at", { ascending: false });
+
+        if (releaseError) throw releaseError;
+
+        const publishedReleases = releaseData || [];
+        if (publishedReleases.length === 0) {
+          if (!cancelled) setReleases([]);
+          return;
+        }
+
+        const releaseIds = publishedReleases.map((release) => release.id);
+        const { data: trackData, error: trackError } = await supabase
+          .from("music_tracks")
+          .select(
+            "id, release_id, title, track_number, audio_file, is_instrumental, duration_seconds"
+          )
+          .in("release_id", releaseIds)
+          .eq("status", "published")
+          .order("track_number", { ascending: true });
+
+        if (trackError) throw trackError;
+
+        const tracksWithUrls = await Promise.all(
+          (trackData || []).map(async (track) => {
+            if (!track.audio_file) return { ...track, audioUrl: null };
+
+            try {
+              const audioUrl = await getFileUrl("music-audio", track.audio_file);
+              return { ...track, audioUrl };
+            } catch (error) {
+              console.error(`Unable to load audio for ${track.title}:`, error);
+              return { ...track, audioUrl: null };
+            }
+          })
+        );
+
+        const releasesWithAssets = await Promise.all(
+          publishedReleases.map(async (release) => {
+            let artworkUrl = null;
+
+            if (release.cover_image) {
+              try {
+                artworkUrl = await getFileUrl(
+                  "music-artwork",
+                  release.cover_image
+                );
+              } catch (error) {
+                console.error(`Unable to load artwork for ${release.title}:`, error);
+              }
+            }
+
+            return {
+              ...release,
+              artworkUrl,
+              tracks: tracksWithUrls.filter(
+                (track) => track.release_id === release.id
+              ),
+            };
+          })
+        );
+
+        if (!cancelled) setReleases(releasesWithAssets);
+      } catch (error) {
+        console.error("Unable to load published music:", error);
+        if (!cancelled) {
+          setLoadError(
+            "Music is temporarily unavailable. Please try again shortly."
+          );
+          setReleases([]);
+        }
+      } finally {
+        if (!cancelled) setLoadingReleases(false);
+      }
+    };
+
+    loadPublishedMusic();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const selectProject = (releaseId) => {
+    setActiveReleaseId((current) =>
+      current === releaseId ? null : releaseId
     );
+  };
+
+  const handleTrackChange = (releaseId, trackId, tracks) => {
+    const track = tracks.find((item) => item.id === trackId);
+    if (!track) return;
+
+    setSelectedTracks((current) => ({ ...current, [releaseId]: track }));
   };
 
   // Discourage casual downloading/copying through the audio player's UI.
@@ -38,12 +152,9 @@ const Music = () => {
 
   return (
     <main className="music-page">
-
       {/* HERO */}
       <section className="music-hero">
-        <span className="music-eyebrow">
-          YUNG MORA • MUSIC & PRODUCTION
-        </span>
+        <span className="music-eyebrow">YUNG MORA • MUSIC & PRODUCTION</span>
         <h1>Sound That Moves You.</h1>
         <p>
           Explore original beats, discover new sounds and experience
@@ -87,9 +198,7 @@ const Music = () => {
         <div className="music-feature-info">
           <span className="music-eyebrow">CURRENT PROJECT</span>
           <h2>PACE SETTER</h2>
-          <p className="music-feature-subtitle">
-            The Album • Coming Soon
-          </p>
+          <p className="music-feature-subtitle">The Album • Coming Soon</p>
           <p>
             A new musical chapter from Yung Mora. Follow the journey
             as PACE SETTER takes shape.
@@ -151,152 +260,144 @@ const Music = () => {
         </div>
       </section>
 
-      {/* BEAT STORE */}
+      {/* CMS-POWERED RELEASES */}
       <section className="music-section" id="beats">
         <div className="music-section-heading">
           <span className="music-eyebrow">ORIGINAL INSTRUMENTALS</span>
-          <h2>Explore My Beats</h2>
+          <h2>Explore My Music</h2>
+          <p>Choose a project to explore and listen to its published tracks.</p>
+        </div>
+
+        {loadingReleases && (
+          <p role="status">Loading music releases...</p>
+        )}
+
+        {!loadingReleases && loadError && (
+          <p role="alert">{loadError}</p>
+        )}
+
+        {!loadingReleases && !loadError && releases.length === 0 && (
           <p>
-            Choose a project to explore and listen to its sound.
+            New instrumentals and music projects will appear here when they
+            are ready for release. Check back soon.
           </p>
-        </div>
+        )}
 
-        <div className="beats-grid">
+        {!loadingReleases && !loadError && releases.length > 0 && (
+          <div className="beats-grid">
+            {releases.map((release) => {
+              const isActive = activeReleaseId === release.id;
+              const tracks = release.tracks || [];
+              const selectedTrack =
+                tracks.find(
+                  (track) => track.id === selectedTracks[release.id]?.id
+                ) || tracks[0] || null;
+              const price = formatPrice(
+                release.purchase_price,
+                release.currency
+              );
 
-          {/* VIBE MOSAIC */}
-          <article
-            className={`beat-card ${
-              activeProject === "vibe" ? "active-beat" : ""
-            }`}
-          >
-            <img
-              src={artwork}
-              alt="Vibe Mosaic instrumental artwork"
-            />
+              return (
+                <article
+                  className={`beat-card ${isActive ? "active-beat" : ""}`}
+                  key={release.id}
+                >
+                  <img
+                    src={
+                      release.artworkUrl || publicAsset("images/hero.png")
+                    }
+                    alt={`${release.title} artwork`}
+                  />
 
-            <div className="beat-info">
-              <span className="beat-category">
-                AFROBEAT • INSTRUMENTAL
-              </span>
+                  <div className="beat-info">
+                    <span className="beat-category">
+                      {formatReleaseType(release.release_type)}
+                      {tracks.length > 0 ? ` • ${tracks.length} TRACK${tracks.length === 1 ? "" : "S"}` : ""}
+                    </span>
 
-              <h3>Vibe Mosaic</h3>
-              <p>An original instrumental for your next project.</p>
+                    <h3>{release.title}</h3>
+                    {release.description && <p>{release.description}</p>}
+                    {price && <p>Listed price: {price}</p>}
 
-              <button
-                className="btn primary"
-                onClick={() => selectProject("vibe")}
-              >
-                {activeProject === "vibe"
-                  ? "Close Project"
-                  : "Explore Vibe Mosaic"}
-              </button>
+                    <button
+                      className="btn primary"
+                      onClick={() => selectProject(release.id)}
+                    >
+                      {isActive ? "Close Project" : `Explore ${release.title}`}
+                    </button>
 
-              {activeProject === "vibe" && (
-                <div className="beat-player">
-                  <p>Listen to the preview. Preview playback only; licensing required for use.</p>
+                    {isActive && (
+                      <div className="beat-player">
+                        {tracks.length === 0 ? (
+                          <p>Tracks for this release are coming soon.</p>
+                        ) : (
+                          <>
+                            <label htmlFor={`track-${release.id}`}>
+                              Select a track
+                            </label>
 
-                  <audio
-                    controls
-                    preload="none"
-                    controlsList="nodownload"
-                    onContextMenu={protectPreview}
-                    key="vibe-mosaic"
-                  >
-                    <source src={beat} type="audio/mpeg" />
-                    Your browser does not support audio playback.
-                  </audio>
+                            <select
+                              id={`track-${release.id}`}
+                              value={selectedTrack?.id || ""}
+                              onChange={(event) =>
+                                handleTrackChange(
+                                  release.id,
+                                  event.target.value,
+                                  tracks
+                                )
+                              }
+                            >
+                              {tracks.map((track) => (
+                                <option key={track.id} value={track.id}>
+                                  {track.track_number}. {track.title}
+                                </option>
+                              ))}
+                            </select>
 
-                  <a
-                    className="btn primary beat-buy"
-                    href="https://wa.me/2349052297452?text=I%20want%20to%20buy%20Vibe%20Mosaic%20beat"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Buy This Beat — ₦15,000
-                  </a>
-                </div>
-              )}
-            </div>
-          </article>
+                            {selectedTrack && (
+                              <>
+                                <h4>{selectedTrack.title}</h4>
+                                <p>
+                                  Preview playback only; licensing required for
+                                  use.
+                                </p>
 
-          {/* SILENT SPEECH */}
-          <article
-            className={`beat-card ${
-              activeProject === "silent" ? "active-beat" : ""
-            }`}
-          >
-            <img
-              src={publicAsset("images/silent-speech.png")}
-              alt="SILENT SPEECH instrumental project artwork"
-            />
+                                {selectedTrack.audioUrl ? (
+                                  <audio
+                                    controls
+                                    preload="none"
+                                    controlsList="nodownload"
+                                    onContextMenu={protectPreview}
+                                    key={selectedTrack.id}
+                                  >
+                                    <source
+                                      src={selectedTrack.audioUrl}
+                                      type="audio/mpeg"
+                                    />
+                                    Your browser does not support audio playback.
+                                  </audio>
+                                ) : (
+                                  <p>Audio preview is currently unavailable.</p>
+                                )}
+                              </>
+                            )}
+                          </>
+                        )}
 
-            <div className="beat-info">
-              <span className="beat-category">
-                INSTRUMENTAL COLLECTION • 5 TRACKS
-              </span>
-
-              <h3>SILENT SPEECH</h3>
-              <p>
-                5 tracks. 5 moods. 0 words.
-              </p>
-
-              <button
-                className="btn primary"
-                onClick={() => selectProject("silent")}
-              >
-                {activeProject === "silent"
-                  ? "Close Project"
-                  : "Explore SILENT SPEECH"}
-              </button>
-
-              {activeProject === "silent" && (
-                <div className="beat-player">
-                  <label htmlFor="silent-track">
-                    Select an instrumental
-                  </label>
-
-                  <select
-                    id="silent-track"
-                    value={selectedTrack.file}
-                    onChange={(event) => {
-                      const track = silentSpeechTracks.find(
-                        (item) => item.file === event.target.value
-                      );
-                      if (track) setSelectedTrack(track);
-                    }}
-                  >
-                    {silentSpeechTracks.map((track) => (
-                      <option key={track.file} value={track.file}>
-                        {track.title}
-                      </option>
-                    ))}
-                  </select>
-
-                  <h4>{selectedTrack.title}</h4>
-
-                  <p>Preview playback only; licensing required for use.</p>
-
-                  <audio
-                    controls
-                    preload="none"
-                    controlsList="nodownload"
-                    onContextMenu={protectPreview}
-                    key={selectedTrack.file}
-                  >
-                    <source
-                      src={publicAsset(
-                        `Sound/Silent Speech/${selectedTrack.file}`
-                      )}
-                      type="audio/mpeg"
-                    />
-                    Your browser does not support audio playback.
-                  </audio>
-                </div>
-              )}
-            </div>
-          </article>
-
-        </div>
+                        <Link
+                          to="/contact"
+                          className="btn primary beat-buy"
+                        >
+                          Enquire About Licensing
+                        </Link>
+                      </div>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
 
         {/* COPYRIGHT & LICENSING NOTICE */}
         <aside className="beat-copyright-notice">
@@ -317,7 +418,7 @@ const Music = () => {
           <p>
             For licensing, release permissions or other authorized use,
             contact Yung Mora directly through the official website contact
-            page or the purchase enquiry link.
+            page.
           </p>
           <p className="beat-copyright-footer">
             © Yung Mora. All rights reserved. Unauthorized use or distribution
@@ -339,7 +440,6 @@ const Music = () => {
           Discuss Your Project
         </Link>
       </section>
-
     </main>
   );
 };
