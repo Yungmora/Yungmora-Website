@@ -6,7 +6,7 @@ import {
   useLocation,
 } from 'react-router-dom'
 
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
@@ -27,8 +27,16 @@ import Login from './admin/pages/Login'
 import MusicManager from './admin/pages/MusicManager'
 import MediaManager from './admin/pages/MediaManager'
 import ServicesManager from './admin/pages/ServicesManager'
+import StoreManager from './admin/pages/StoreManager'
 import HomepageManager from './admin/pages/HomepageManager'
 import FeedbackManager from './admin/pages/FeedbackManager'
+
+import { recordAnalyticsEvent } from './lib/analytics'
+
+import StoreLogin from './pages/StoreLogin'
+import StoreAccount from './pages/StoreAccount'
+import StoreRegister from './pages/StoreRegister'
+import Store from './pages/Store'
 
 const ScrollToTop = () => {
   const { pathname } = useLocation()
@@ -48,6 +56,23 @@ function AppContent() {
   const location = useLocation()
   const isAdmin = location.pathname.startsWith('/admin')
 
+  const lastTrackedNavigation = useRef(null)
+
+  // Record each public navigation once.
+  // Prevent duplicate events caused by React StrictMode.
+  useEffect(() => {
+    if (isAdmin) return
+
+    if (lastTrackedNavigation.current === location.key) return
+
+    lastTrackedNavigation.current = location.key
+
+    recordAnalyticsEvent({
+      event_type: 'page_view',
+      page_path: location.pathname,
+    })
+  }, [location.key, location.pathname, isAdmin])
+
   return (
     <>
       <ScrollToTop />
@@ -62,6 +87,13 @@ function AppContent() {
         <Route path="/contact" element={<Contact />} />
         <Route path="/form" element={<FormPage />} />
 
+        {/* Digital Store */}
+        <Route path="/store" element={<Store />} />
+        <Route path="/store/login" element={<StoreLogin />} />
+        <Route path="/store/register" element={<StoreRegister />} />
+        <Route path="/store/account" element={<StoreAccount />} />
+        
+
         <Route
           path="/behind-the-scenes"
           element={<BehindTheScenes />}
@@ -75,22 +107,12 @@ function AppContent() {
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<Dashboard />} />
 
-            {/* Music Manager */}
             <Route path="music" element={<MusicManager />} />
-
-            {/* Portfolio Manager */}
             <Route path="portfolio" element={<PortfolioManager />} />
-
-            {/* Media Manager */}
             <Route path="media" element={<MediaManager />} />
-
-            {/* Services Manager */}
             <Route path="services" element={<ServicesManager />} />
-
-            {/* Homepage Manager */}
+            <Route path="store" element={<StoreManager />} />
             <Route path="homepage" element={<HomepageManager />} />
-
-            {/* Feedback & Enquiries */}
             <Route path="feedback" element={<FeedbackManager />} />
           </Route>
         </Route>

@@ -39,8 +39,10 @@ function ServicesManager() {
 
       if (error) throw error
 
+      console.log('Fetched services:', data)
       setServices(data || [])
     } catch (err) {
+      console.error('Fetch services error:', err)
       setError(err.message || 'Unable to load services.')
     } finally {
       setLoading(false)
@@ -72,7 +74,9 @@ function ServicesManager() {
     setForm({
       title: service.title || '',
       description: service.description || '',
-      starting_price: service.starting_price ?? '',
+      starting_price: service.starting_price == null
+        ? ''
+        : String(service.starting_price),
       pricing_note: service.pricing_note || '',
       service_features: Array.isArray(service.service_features)
         ? service.service_features.join('\n')
@@ -90,11 +94,18 @@ function ServicesManager() {
   async function handleSubmit(event) {
     event.preventDefault()
 
-    const price = form.starting_price.trim() === ''
+    const priceInput = String(form.starting_price ?? '').trim()
+
+    const price = priceInput === ''
       ? null
-      : Number(form.starting_price)
+      : Number(priceInput)
 
     const order = Number(form.display_order)
+
+    if (!form.title.trim()) {
+      setError('Service name is required.')
+      return
+    }
 
     if (price !== null && (!Number.isFinite(price) || price < 0)) {
       setError('Enter a valid price greater than or equal to zero.')
@@ -129,22 +140,36 @@ function ServicesManager() {
 
     try {
       if (editingId) {
-        const { error } = await supabase
+        const { data, error } = await supabase
           .from('services')
           .update(serviceData)
           .eq('id', editingId)
+          .select()
 
         if (error) throw error
+
+        if (!data || data.length === 0) {
+          throw new Error(
+            'No service was updated. Check the record ID and database permissions.'
+          )
+        }
 
         setSuccess('Service updated successfully.')
+        console.log('Updated service:', data[0])
       } else {
-        const { error } = await supabase
+        const { data, error } = await supabase
           .from('services')
           .insert(serviceData)
+          .select()
 
         if (error) throw error
 
+        if (!data || data.length === 0) {
+          throw new Error('The service was not created.')
+        }
+
         setSuccess('Service created successfully.')
+        console.log('Created service:', data[0])
       }
 
       setForm(initialForm)
@@ -152,6 +177,7 @@ function ServicesManager() {
 
       await fetchServices()
     } catch (err) {
+      console.error('Service save error:', err)
       setError(err.message || 'Unable to save this service.')
     } finally {
       setSaving(false)
@@ -185,6 +211,7 @@ function ServicesManager() {
       setSuccess('Service deleted successfully.')
       await fetchServices()
     } catch (err) {
+      console.error('Service delete error:', err)
       setError(err.message || 'Unable to delete this service.')
     } finally {
       setSaving(false)
@@ -192,7 +219,9 @@ function ServicesManager() {
   }
 
   function formatNaira(price) {
-    if (price === null || price === undefined) return 'Custom quotation'
+    if (price === null || price === undefined) {
+      return 'Custom quotation'
+    }
 
     return new Intl.NumberFormat('en-NG', {
       style: 'currency',

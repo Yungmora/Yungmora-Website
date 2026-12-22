@@ -213,11 +213,14 @@ const Portfolio = () => {
 
                 <h3>{project.title}</h3>
 
-                {project.display_status && (
-                  <span className="portfolio-status">
-                    {project.display_status}
-                  </span>
-                )}
+{project.display_status && (
+  <span className="portfolio-status">
+    {project.display_status
+      .split('_')
+      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(' ')}
+  </span>
+)}
 
                 {project.description && (
                   <p>{project.description}</p>
