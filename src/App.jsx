@@ -37,6 +37,7 @@ import StoreLogin from './pages/StoreLogin'
 import StoreAccount from './pages/StoreAccount'
 import StoreRegister from './pages/StoreRegister'
 import Store from './pages/Store'
+import StorePricingManager from './admin/pages/StorePricingManager'
 
 const ScrollToTop = () => {
   const { pathname } = useLocation()
@@ -112,6 +113,7 @@ function AppContent() {
             <Route path="media" element={<MediaManager />} />
             <Route path="services" element={<ServicesManager />} />
             <Route path="store" element={<StoreManager />} />
+            <Route path="store-pricing" element={<StorePricingManager />} />
             <Route path="homepage" element={<HomepageManager />} />
             <Route path="feedback" element={<FeedbackManager />} />
           </Route>

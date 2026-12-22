@@ -1,13 +1,18 @@
 
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { Turnstile } from '@marsidev/react-turnstile'
 import { supabase } from '../lib/supabase'
+
+const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY
 
 function StoreLogin() {
   const navigate = useNavigate()
+  const captchaRef = useRef(null)
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [captchaToken, setCaptchaToken] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
@@ -15,6 +20,12 @@ function StoreLogin() {
     event.preventDefault()
 
     setError('')
+
+    if (!captchaToken) {
+      setError('Please complete the CAPTCHA verification.')
+      return
+    }
+
     setSubmitting(true)
 
     try {
@@ -23,6 +34,9 @@ function StoreLogin() {
         await supabase.auth.signInWithPassword({
           email: email.trim(),
           password,
+          options: {
+            captchaToken,
+          },
         })
 
       if (loginError) {
@@ -63,6 +77,8 @@ function StoreLogin() {
       setError('Something went wrong. Please try again.')
     } finally {
       setSubmitting(false)
+      setCaptchaToken('')
+      captchaRef.current?.reset()
     }
   }
 
@@ -99,9 +115,29 @@ function StoreLogin() {
             required
           />
 
+          {siteKey ? (
+            <Turnstile
+              ref={captchaRef}
+              siteKey={siteKey}
+              onSuccess={(token) => setCaptchaToken(token)}
+              onExpire={() => setCaptchaToken('')}
+              onError={() => {
+                setCaptchaToken('')
+                setError('CAPTCHA verification failed. Please try again.')
+              }}
+            />
+          ) : (
+            <p role="alert">
+              CAPTCHA configuration is missing.
+            </p>
+          )}
+
           {error && <p role="alert">{error}</p>}
 
-          <button type="submit" disabled={submitting}>
+          <button
+            type="submit"
+            disabled={submitting || !siteKey || !captchaToken}
+          >
             {submitting ? 'Verifying...' : 'Sign in'}
           </button>
         </form>

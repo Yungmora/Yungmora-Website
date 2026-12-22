@@ -73,10 +73,13 @@ export function AuthProvider({ children }) {
     }
   }, [user?.id])
 
-  async function signIn(email, password) {
+  async function signIn(email, password, captchaToken) {
     return await supabase.auth.signInWithPassword({
       email,
       password,
+      options: {
+        captchaToken,
+      },
     })
   }
 

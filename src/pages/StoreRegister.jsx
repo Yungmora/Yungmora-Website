@@ -1,17 +1,28 @@
 
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { Link } from 'react-router-dom'
+import { Turnstile } from '@marsidev/react-turnstile'
 import { supabase } from '../lib/supabase'
+
+const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY
 
 function StoreRegister() {
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
+  const [captchaToken, setCaptchaToken] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [resending, setResending] = useState(false)
+
+  const captchaRef = useRef(null)
+
+  function resetCaptcha() {
+    setCaptchaToken('')
+    captchaRef.current?.reset()
+  }
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -29,6 +40,11 @@ function StoreRegister() {
       return
     }
 
+    if (!captchaToken) {
+      setError('Please complete the CAPTCHA verification.')
+      return
+    }
+
     setSubmitting(true)
 
     try {
@@ -41,6 +57,7 @@ function StoreRegister() {
               full_name: fullName.trim(),
             },
             emailRedirectTo: window.location.origin,
+            captchaToken,
           },
         })
 
@@ -66,6 +83,7 @@ function StoreRegister() {
       setError('Something went wrong. Please try again.')
     } finally {
       setSubmitting(false)
+      resetCaptcha()
     }
   }
 
@@ -78,6 +96,11 @@ function StoreRegister() {
       return
     }
 
+    if (!captchaToken) {
+      setError('Please complete the CAPTCHA verification first.')
+      return
+    }
+
     setResending(true)
 
     try {
@@ -87,6 +110,7 @@ function StoreRegister() {
           email: email.trim(),
           options: {
             emailRedirectTo: window.location.origin,
+            captchaToken,
           },
         })
 
@@ -101,9 +125,12 @@ function StoreRegister() {
 
     } catch (err) {
       console.error('Resend verification error:', err)
-      setError('Unable to request a new verification email. Please try again.')
+      setError(
+        'Unable to request a new verification email. Please try again.'
+      )
     } finally {
       setResending(false)
+      resetCaptcha()
     }
   }
 
@@ -169,11 +196,34 @@ function StoreRegister() {
             required
           />
 
+          {siteKey ? (
+            <Turnstile
+              ref={captchaRef}
+              siteKey={siteKey}
+              onSuccess={(token) => {
+                setCaptchaToken(token)
+                setError('')
+              }}
+              onExpire={() => setCaptchaToken('')}
+              onError={() => {
+                setCaptchaToken('')
+                setError('CAPTCHA verification failed. Please try again.')
+              }}
+            />
+          ) : (
+            <p role="alert">
+              CAPTCHA configuration is missing.
+            </p>
+          )}
+
           {error && <p role="alert">{error}</p>}
 
           {success && <p role="status">{success}</p>}
 
-          <button type="submit" disabled={submitting}>
+          <button
+            type="submit"
+            disabled={submitting || !siteKey || !captchaToken}
+          >
             {submitting ? 'Creating account...' : 'Create Account'}
           </button>
         </form>
@@ -183,7 +233,7 @@ function StoreRegister() {
         <button
           type="button"
           onClick={handleResend}
-          disabled={resending}
+          disabled={resending || !siteKey || !captchaToken}
         >
           {resending ? 'Requesting email...' : 'Resend verification email'}
         </button>

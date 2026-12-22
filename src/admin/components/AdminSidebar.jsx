@@ -20,6 +20,12 @@ const menuItems = [
   icon: 'shopping-bag',
   group: 'Management',
 },
+{
+  label: 'Store Pricing',
+  path: '/admin/store-pricing',
+  icon: 'pricing',
+  group: 'Management',
+},
   {
     label: 'Portfolio Manager',
     path: '/admin/portfolio',
@@ -101,7 +107,19 @@ function SidebarIcon({ name }) {
           <path d="m21 15-5-5L5 21" />
         </svg>
       )
-
+case 'shopping-bag':
+  return (
+    <svg {...common}>
+      <path d="M6 7h12l1 14H5L6 7z" />
+      <path d="M9 7a3 3 0 0 1 6 0" />
+    </svg>
+  )
+      case 'pricing':
+  return (
+    <svg {...common}>
+      <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+    </svg>
+  )
     case 'services':
       return (
         <svg {...common}>
