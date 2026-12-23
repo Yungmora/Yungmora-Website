@@ -15,17 +15,23 @@ const menuItems = [
     group: 'Management',
   },
   {
-  label: 'Store Manager',
-  path: '/admin/store',
-  icon: 'shopping-bag',
-  group: 'Management',
-},
-{
-  label: 'Store Pricing',
-  path: '/admin/store-pricing',
-  icon: 'pricing',
-  group: 'Management',
-},
+    label: 'Store Manager',
+    path: '/admin/store',
+    icon: 'shopping-bag',
+    group: 'Management',
+  },
+  {
+    label: 'Store Pricing',
+    path: '/admin/store-pricing',
+    icon: 'pricing',
+    group: 'Management',
+  },
+  {
+    label: 'Product Files',
+    path: '/admin/store-files',
+    icon: 'files',
+    group: 'Management',
+  },
   {
     label: 'Portfolio Manager',
     path: '/admin/portfolio',
@@ -107,19 +113,30 @@ function SidebarIcon({ name }) {
           <path d="m21 15-5-5L5 21" />
         </svg>
       )
-case 'shopping-bag':
-  return (
-    <svg {...common}>
-      <path d="M6 7h12l1 14H5L6 7z" />
-      <path d="M9 7a3 3 0 0 1 6 0" />
-    </svg>
-  )
-      case 'pricing':
-  return (
-    <svg {...common}>
-      <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
-    </svg>
-  )
+
+    case 'shopping-bag':
+      return (
+        <svg {...common}>
+          <path d="M6 7h12l1 14H5L6 7z" />
+          <path d="M9 7a3 3 0 0 1 6 0" />
+        </svg>
+      )
+
+    case 'pricing':
+      return (
+        <svg {...common}>
+          <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+        </svg>
+      )
+
+    case 'files':
+      return (
+        <svg {...common}>
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+          <path d="M14 2v6h6M8 13h8M8 17h8" />
+        </svg>
+      )
+
     case 'services':
       return (
         <svg {...common}>

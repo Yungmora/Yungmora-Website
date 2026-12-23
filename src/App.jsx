@@ -28,6 +28,8 @@ import MusicManager from './admin/pages/MusicManager'
 import MediaManager from './admin/pages/MediaManager'
 import ServicesManager from './admin/pages/ServicesManager'
 import StoreManager from './admin/pages/StoreManager'
+import StorePricingManager from './admin/pages/StorePricingManager'
+import StoreProductFilesManager from './admin/pages/StoreProductFilesManager'
 import HomepageManager from './admin/pages/HomepageManager'
 import FeedbackManager from './admin/pages/FeedbackManager'
 
@@ -37,7 +39,7 @@ import StoreLogin from './pages/StoreLogin'
 import StoreAccount from './pages/StoreAccount'
 import StoreRegister from './pages/StoreRegister'
 import Store from './pages/Store'
-import StorePricingManager from './admin/pages/StorePricingManager'
+import StorePaymentReturn from './pages/StorePaymentReturn'
 
 const ScrollToTop = () => {
   const { pathname } = useLocation()
@@ -59,8 +61,6 @@ function AppContent() {
 
   const lastTrackedNavigation = useRef(null)
 
-  // Record each public navigation once.
-  // Prevent duplicate events caused by React StrictMode.
   useEffect(() => {
     if (isAdmin) return
 
@@ -93,7 +93,10 @@ function AppContent() {
         <Route path="/store/login" element={<StoreLogin />} />
         <Route path="/store/register" element={<StoreRegister />} />
         <Route path="/store/account" element={<StoreAccount />} />
-        
+        <Route
+  path="/store/payment-return"
+  element={<StorePaymentReturn />}
+/>
 
         <Route
           path="/behind-the-scenes"
@@ -112,8 +115,12 @@ function AppContent() {
             <Route path="portfolio" element={<PortfolioManager />} />
             <Route path="media" element={<MediaManager />} />
             <Route path="services" element={<ServicesManager />} />
+
+            {/* Digital Store Management */}
             <Route path="store" element={<StoreManager />} />
             <Route path="store-pricing" element={<StorePricingManager />} />
+            <Route path="store-files" element={<StoreProductFilesManager />} />
+
             <Route path="homepage" element={<HomepageManager />} />
             <Route path="feedback" element={<FeedbackManager />} />
           </Route>
