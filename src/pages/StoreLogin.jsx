@@ -70,7 +70,7 @@ function StoreLogin() {
       }
 
       // 3. Redirect verified customers to their account.
-      navigate('/store/account', { replace: true })
+      navigate('/store', { replace: true })
 
     } catch (err) {
       console.error('Store login error:', err)

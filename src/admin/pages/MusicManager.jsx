@@ -44,23 +44,21 @@ function MusicManager() {
     fetchReleases()
   }, [])
 
-  useEffect(() => {
-    if (!artworkFile) return
+  useEffect(
+    () => () => {
+      if (previewUrl.startsWith('blob:')) URL.revokeObjectURL(previewUrl)
+    },
+    [previewUrl]
+  )
 
-    const url = URL.createObjectURL(artworkFile)
-    setPreviewUrl(url)
-
-    return () => URL.revokeObjectURL(url)
-  }, [artworkFile])
-
-  useEffect(() => {
-    if (!audioFile) return
-
-    const url = URL.createObjectURL(audioFile)
-    setAudioPreviewUrl(url)
-
-    return () => URL.revokeObjectURL(url)
-  }, [audioFile])
+  useEffect(
+    () => () => {
+      if (audioPreviewUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(audioPreviewUrl)
+      }
+    },
+    [audioPreviewUrl]
+  )
 
   async function fetchReleases() {
     setLoading(true)
@@ -210,6 +208,7 @@ function MusicManager() {
 
       setError('')
       setArtworkFile(file)
+      setPreviewUrl(URL.createObjectURL(file))
     }
 
     image.onerror = () => {
@@ -226,12 +225,10 @@ function MusicManager() {
 
     setSaving(true)
     setError('')
-
     setSuccess('')
 
     let releaseId = editingId
     let oldArtworkPath = null
-    let newArtworkPath = null
 
     const parsedPurchasePrice =
       purchasePrice.trim() === '' ? null : Number(purchasePrice)
@@ -287,7 +284,7 @@ function MusicManager() {
           `releases/${releaseId}`
         )
 
-        newArtworkPath = uploadedFile.path
+        const newArtworkPath = uploadedFile.path
 
         const { error } = await supabase
           .from('music_releases')
@@ -476,6 +473,7 @@ function MusicManager() {
 
     setError('')
     setAudioFile(file)
+    setAudioPreviewUrl(URL.createObjectURL(file))
   }
 
   async function handleTrackSubmit(event) {
@@ -528,7 +526,6 @@ function MusicManager() {
 
     let trackId = trackEditingId
     let oldAudioPath = null
-    let newAudioPath = null
 
     const trackData = {
       release_id: selectedReleaseId,
@@ -571,7 +568,7 @@ function MusicManager() {
           `tracks/${selectedReleaseId}/${trackId}`
         )
 
-        newAudioPath = uploadedFile.path
+        const newAudioPath = uploadedFile.path
 
         const { error } = await supabase
           .from('music_tracks')

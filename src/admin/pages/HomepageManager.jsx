@@ -171,46 +171,61 @@ const HomepageManager = () => {
     (section) => section.key === selectedKey
   );
 
-  const fetchSections = async () => {
-    const { data, error: fetchError } = await supabase
-      .from("homepage_content")
-      .select("*")
-      .order("display_order", { ascending: true });
-
-    if (fetchError) {
-      throw fetchError;
-    }
-
-    setRecords(data || []);
-  };
-
   useEffect(() => {
+    let active = true;
+
     const load = async () => {
       setLoading(true);
       try {
-        await fetchSections();
+        const { data, error: fetchError } = await supabase
+          .from("homepage_content")
+          .select("*")
+          .order("display_order", { ascending: true });
+
+        if (fetchError) throw fetchError;
+        if (!active) return;
+
+        const nextRecords = data || [];
+        setRecords(nextRecords);
+
+        const section = sections[0];
+        const record = nextRecords.find(
+          (item) => item.section_key === section.key
+        );
+
+        setForm({
+          ...section.defaults,
+          ...(record?.content || {})
+        });
+        setStatus(record?.status || "draft");
       } catch (err) {
-        setError(`Could not load homepage sections: ${err.message}`);
+        if (active) {
+          setError(`Could not load homepage sections: ${err.message}`);
+        }
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
     load();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
- useEffect(() => {
-  const record = records.find(
-    (item) => item.section_key === selectedKey
-  );
+  const handleSectionChange = (key) => {
+    const section = sections.find((item) => item.key === key);
+    if (!section) return;
 
-  setForm({
-    ...selectedSection.defaults,
-    ...(record?.content || {})
-  });
-
-  setStatus(record?.status || "draft");
-}, [selectedKey, records]);
+    const record = records.find((item) => item.section_key === key);
+    setSelectedKey(key);
+    setForm({
+      ...section.defaults,
+      ...(record?.content || {})
+    });
+    setStatus(record?.status || "draft");
+  };
 
   const updateField = (key, value) => {
     setForm((current) => ({
@@ -293,7 +308,7 @@ const HomepageManager = () => {
           <select
             id="homepage-section"
             value={selectedKey}
-            onChange={(event) => setSelectedKey(event.target.value)}
+            onChange={(event) => handleSectionChange(event.target.value)}
           >
             {sections.map((section) => (
               <option key={section.key} value={section.key}>

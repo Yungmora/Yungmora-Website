@@ -26,7 +26,6 @@ function MediaManager() {
   const [status, setStatus] = useState('draft')
   const [mediaFile, setMediaFile] = useState(null)
   const [previewUrl, setPreviewUrl] = useState('')
-  const [existingPath, setExistingPath] = useState('')
   const [existingType, setExistingType] = useState('image')
 
   const [collectionTitle, setCollectionTitle] = useState('')
@@ -38,14 +37,12 @@ function MediaManager() {
     fetchData()
   }, [])
 
-  useEffect(() => {
-    if (!mediaFile) return
-
-    const url = URL.createObjectURL(mediaFile)
-    setPreviewUrl(url)
-
-    return () => URL.revokeObjectURL(url)
-  }, [mediaFile])
+  useEffect(
+    () => () => {
+      if (previewUrl.startsWith('blob:')) URL.revokeObjectURL(previewUrl)
+    },
+    [previewUrl]
+  )
 
   async function fetchData() {
     setLoading(true)
@@ -100,7 +97,6 @@ function MediaManager() {
     setStatus('draft')
     setMediaFile(null)
     setPreviewUrl('')
-    setExistingPath('')
     setExistingType('image')
 
     const input = document.getElementById('media-file')
@@ -116,7 +112,6 @@ function MediaManager() {
     setStatus(asset.status)
     setMediaFile(null)
     setPreviewUrl(asset.mediaUrl || '')
-    setExistingPath(asset.file_path)
     setExistingType(asset.media_type)
 
     setError('')
@@ -168,6 +163,7 @@ function MediaManager() {
     setError('')
     setSuccess('')
     setMediaFile(file)
+    setPreviewUrl(URL.createObjectURL(file))
   }
 
   async function handleSubmit(event) {

@@ -29,11 +29,7 @@ export default function StoreProductFilesManager() {
   }, [])
 
   useEffect(() => {
-    if (selectedProduct) {
-      loadFiles(selectedProduct)
-    } else {
-      setFiles([])
-    }
+    if (selectedProduct) loadFiles(selectedProduct)
   }, [selectedProduct])
 
   async function loadProducts() {
@@ -291,7 +287,10 @@ export default function StoreProductFilesManager() {
                 <select
                   id="product-select"
                   value={selectedProduct}
-                  onChange={event => setSelectedProduct(event.target.value)}
+                  onChange={event => {
+                    setSelectedProduct(event.target.value)
+                    if (!event.target.value) setFiles([])
+                  }}
                   required
                 >
                   <option value="">Choose a product</option>

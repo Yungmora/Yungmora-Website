@@ -62,6 +62,7 @@ iframe {
   display: flex;
   gap: 2rem;
   list-style: none;
+  z-index: 1;
 }
 
 .nav-links a {
@@ -102,7 +103,7 @@ iframe {
 
 .primary {
   background: var(--primary);
-  color: white;
+  color: var(--page-bg);
 }
 
 .primary:hover {
@@ -1573,15 +1574,20 @@ footer {
     display: flex;
     width: 100%;
     height: 100vh;
+    height: 100dvh;
     flex-direction: column;
     align-items: center;
     padding-top: 50px;
     background: #0f0f0f;
-    transition: left 0.4s ease;
+    visibility: hidden;
+    pointer-events: none;
+    transition: left 0.4s ease, visibility 0.4s;
   }
 
   .nav-links.active {
     left: 0;
+    visibility: visible;
+    pointer-events: auto;
   }
 
   .menu-toggle {
@@ -1817,5 +1823,63 @@ footer {
 
   .home-page .hero .hero-buttons {
     gap: 10px;
+  }
+}
+
+
+@media (max-width: 600px) {
+  .cv-page .cv-header { margin-bottom: 36px; }
+  .cv-page .cv-summary,
+  .cv-page .cv-section-intro,
+  .cv-page .cv-entry p,
+  .cv-page .cv-project p,
+  .cv-page .cv-about p:not(.cv-about-signature) { text-align: left; }
+  .cv-page .cv-entry,
+  .cv-page .cv-project,
+  .cv-page .cv-header,
+  .cv-page .cv-section { min-width: 0; overflow-wrap: anywhere; }
+  .cv-page .cv-timeline,
+  .cv-page .cv-project-list,
+  .cv-page .cv-certifications { grid-template-columns: minmax(0, 1fr); }
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.not-found-page {
+  display: grid;
+  min-height: 55vh;
+  align-content: center;
+  justify-items: center;
+  gap: 1rem;
+  padding: 4rem 1.5rem;
+  text-align: center;
+}
+
+.not-found-page h1 {
+  font-size: clamp(2rem, 6vw, 3.5rem);
+}
+
+.page-loading {
+  display: grid;
+  min-height: 45vh;
+  place-items: center;
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
   }
 }

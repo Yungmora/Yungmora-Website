@@ -1,7 +1,14 @@
 
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import {
+  Link,
+  useNavigate,
+  useSearchParams,
+} from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import StoreCatalogue from '../components/StoreCatalogue'
+import StoreWelcome from '../components/StoreWelcome'
+import './Store.css'
 
 function formatPrice(price, currency) {
   if (price === null || price === undefined) return 'Request a quote'
@@ -18,6 +25,16 @@ function formatPrice(price, currency) {
 }
 
 function Store() {
+  const navigate = useNavigate()
+  const navigateRef = useRef(navigate)
+  const [searchParams] = useSearchParams()
+
+  const guestBrowsing = searchParams.get('browse') === 'guest'
+  const requestedCheckoutRef = useRef({
+    productSlug: searchParams.get('product'),
+    offerId: searchParams.get('offer'),
+  })
+
   const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -53,6 +70,8 @@ function Store() {
               version,
               compatibility,
               requirements,
+              is_featured,
+              display_order,
               store_categories(name),
               store_product_licences(
                 id,
@@ -83,23 +102,28 @@ function Store() {
         if (productResult.error) throw productResult.error
 
         if (authResult.error) {
-          console.warn('Unable to read customer session:', authResult.error)
+          console.warn(
+            'Unable to read customer session:',
+            authResult.error
+          )
         }
 
         if (!active) return
 
-        const availableProducts = (productResult.data || []).map((product) => {
-          const offers = (product.store_product_licences || []).filter(
-            (offer) =>
-              offer.is_active &&
-              offer.store_licence_types?.is_active
-          )
+        const availableProducts = (productResult.data || []).map(
+          (product) => {
+            const offers = (product.store_product_licences || []).filter(
+              (offer) =>
+                offer.is_active &&
+                offer.store_licence_types?.is_active
+            )
 
-          return {
-            ...product,
-            availableOffers: offers,
+            return {
+              ...product,
+              availableOffers: offers,
+            }
           }
-        })
+        )
 
         setProducts(availableProducts)
         setUser(authResult.data?.user || null)
@@ -122,6 +146,29 @@ function Store() {
         })
 
         setSelectedOffers(defaults)
+
+        const { productSlug, offerId } = requestedCheckoutRef.current
+        if (productSlug && offerId) {
+          const requestedProduct = availableProducts.find(
+            (product) => product.slug === productSlug
+          )
+          const requestedOffer = requestedProduct?.availableOffers.find(
+            (offer) => offer.id === offerId && !offer.is_quote_only
+          )
+
+          if (requestedProduct && requestedOffer) {
+            setCheckoutProduct(requestedProduct)
+            setCheckoutOffer(requestedOffer)
+            setCheckoutError('')
+          } else {
+            setCheckoutError(
+              'The selected product or licence is no longer available. Please select it again.'
+            )
+          }
+
+          requestedCheckoutRef.current = { productSlug: null, offerId: null }
+          navigateRef.current('/store?browse=guest', { replace: true })
+        }
       } catch (err) {
         console.error('Store catalogue error:', err)
 
@@ -223,18 +270,18 @@ function Store() {
         requestBody.full_name = customerName.trim()
       }
 
-     const isLocalTest =
-  window.location.hostname === 'localhost' ||
-  window.location.hostname === '127.0.0.1'
+      const isLocalTest =
+        window.location.hostname === 'localhost' ||
+        window.location.hostname === '127.0.0.1'
 
-const initializeFunction = isLocalTest
-  ? 'initialize-paystack-test'
-  : 'initialize-paystack'
+      const initializeFunction = isLocalTest
+        ? 'initialize-paystack-test'
+        : 'initialize-paystack'
 
-const { data, error: functionError } =
-  await supabase.functions.invoke(initializeFunction, {
-    body: requestBody,
-  })
+      const { data, error: functionError } =
+        await supabase.functions.invoke(initializeFunction, {
+          body: requestBody,
+        })
 
       if (functionError) {
         console.error('Checkout function error:', functionError)
@@ -252,9 +299,11 @@ const { data, error: functionError } =
       window.location.assign(data.authorization_url)
     } catch (err) {
       console.error('Store checkout error:', err)
+
       setCheckoutError(
         err.message || 'Unable to start payment. Please try again.'
       )
+
       setCheckoutLoading(false)
     }
   }
@@ -267,6 +316,14 @@ const { data, error: functionError } =
     )
   }
 
+  if (
+    !user &&
+    !guestBrowsing &&
+    !searchParams.get('product') &&
+    !searchParams.get('offer')
+  ) {
+    return <StoreWelcome />
+  }
   return (
     <main className="store-page">
       <header className="store-header">
@@ -276,11 +333,20 @@ const { data, error: functionError } =
           Explore beats, sound packs and digital products.
           Choose the licence that works for your project.
         </p>
+        {user && (
+          <p><Link to="/store/account" className="store-action-button">My Account</Link></p>
+        )}
       </header>
 
       {error && (
         <p className="error-message" role="alert">
           {error}
+        </p>
+      )}
+
+      {checkoutError && !checkoutProduct && (
+        <p className="error-message" role="alert">
+          {checkoutError}
         </p>
       )}
 
@@ -291,111 +357,15 @@ const { data, error: functionError } =
         </section>
       )}
 
-      <section className="store-product-grid">
-        {products.map((product) => {
-          const offers = product.availableOffers
-          const selectedOffer = offers.find(
-            (offer) => offer.id === selectedOffers[product.id]
-          )
-
-          return (
-            <article className="store-product-card" key={product.id}>
-              {product.store_categories?.name && (
-                <p className="store-product-category">
-                  {product.store_categories.name}
-                </p>
-              )}
-
-              <h2>{product.name}</h2>
-
-              {product.short_description && (
-                <p>{product.short_description}</p>
-              )}
-
-              {!product.short_description && product.description && (
-                <p>{product.description}</p>
-              )}
-
-              {product.version && (
-                <p className="store-product-meta">
-                  Version: {product.version}
-                </p>
-              )}
-
-              {offers.length > 0 ? (
-                <>
-                  <label htmlFor={`licence-${product.id}`}>
-                    Choose a licence
-                  </label>
-
-                  <select
-                    id={`licence-${product.id}`}
-                    value={selectedOffers[product.id] || ''}
-                    onChange={(event) =>
-                      handleOfferChange(product.id, event.target.value)
-                    }
-                  >
-                    {offers.map((offer) => {
-                      const licence = offer.store_licence_types
-
-                      return (
-                        <option key={offer.id} value={offer.id}>
-                          {licence?.name || 'Licence'} —{' '}
-                          {offer.is_quote_only
-                            ? 'Request a quote'
-                            : formatPrice(offer.price, offer.currency)}
-                        </option>
-                      )
-                    })}
-                  </select>
-
-                  {selectedOffer && (
-                    <div className="store-selected-offer">
-                      <strong>
-                        {selectedOffer.is_quote_only
-                          ? 'Request a quote'
-                          : formatPrice(
-                              selectedOffer.price,
-                              selectedOffer.currency
-                            )}
-                      </strong>
-
-                      {selectedOffer.store_licence_types?.terms && (
-                        <p>
-                          {selectedOffer.store_licence_types.terms}
-                        </p>
-                      )}
-
-                      {selectedOffer.is_quote_only ? (
-                        <Link
-                          className="store-action-button"
-                          to="/contact"
-                        >
-                          Contact us for a quote
-                        </Link>
-                      ) : (
-                        <button
-                          type="button"
-                          className="store-action-button"
-                          onClick={() =>
-                            openCheckout(product, selectedOffer)
-                          }
-                        >
-                          Buy this licence
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </>
-              ) : (
-                <p className="store-unavailable">
-                  Pricing will be announced soon.
-                </p>
-              )}
-            </article>
-          )
-        })}
-      </section>
+      {!error && products.length > 0 && (
+        <StoreCatalogue
+          products={products}
+          selectedOffers={selectedOffers}
+          onOfferChange={handleOfferChange}
+          onCheckout={openCheckout}
+          formatPrice={formatPrice}
+        />
+      )}
 
       {checkoutProduct && checkoutOffer && (
         <div
@@ -425,25 +395,34 @@ const { data, error: functionError } =
             <h2 id="store-checkout-title">Complete your purchase</h2>
 
             <div className="store-checkout-summary">
-              <p><strong>Product:</strong> {checkoutProduct.name}</p>
+              <p>
+                <strong>Product:</strong> {checkoutProduct.name}
+              </p>
               <p>
                 <strong>Licence:</strong>{' '}
                 {checkoutOffer.store_licence_types?.name}
               </p>
               <p>
                 <strong>Amount:</strong>{' '}
-                {formatPrice(checkoutOffer.price, checkoutOffer.currency)}
+                {formatPrice(
+                  checkoutOffer.price,
+                  checkoutOffer.currency
+                )}
               </p>
             </div>
 
             {user ? (
               <div className="store-customer-session">
                 <p>Checking out as a registered customer.</p>
-                <p><strong>Email:</strong> {user.email}</p>
+                <p>
+                  <strong>Email:</strong> {user.email}
+                </p>
                 <p>
                   Your purchase will be associated with your store account.
                 </p>
-                <Link to="/store/account">View your store account</Link>
+                <Link to="/store/account">
+                  View your store account
+                </Link>
               </div>
             ) : (
               <>
@@ -459,7 +438,9 @@ const { data, error: functionError } =
                     type="text"
                     autoComplete="name"
                     value={customerName}
-                    onChange={(event) => setCustomerName(event.target.value)}
+                    onChange={(event) =>
+                      setCustomerName(event.target.value)
+                    }
                     required
                   />
 
@@ -469,7 +450,9 @@ const { data, error: functionError } =
                     type="email"
                     autoComplete="email"
                     value={customerEmail}
-                    onChange={(event) => setCustomerEmail(event.target.value)}
+                    onChange={(event) =>
+                      setCustomerEmail(event.target.value)
+                    }
                     required
                   />
 
@@ -489,7 +472,9 @@ const { data, error: functionError } =
                     className="store-action-button"
                     disabled={checkoutLoading}
                   >
-                    {checkoutLoading ? 'Preparing payment...' : 'Continue to Paystack'}
+                    {checkoutLoading
+                      ? 'Preparing payment...'
+                      : 'Continue to Paystack'}
                   </button>
                 </form>
               </>
@@ -508,7 +493,9 @@ const { data, error: functionError } =
                   className="store-action-button"
                   disabled={checkoutLoading}
                 >
-                  {checkoutLoading ? 'Preparing payment...' : 'Continue to Paystack'}
+                  {checkoutLoading
+                    ? 'Preparing payment...'
+                    : 'Continue to Paystack'}
                 </button>
               </form>
             )}

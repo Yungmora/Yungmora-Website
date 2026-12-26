@@ -20,6 +20,41 @@ const sections = [
 
 const statusOptions = ['draft', 'published', 'archived']
 
+function StatusSelect({ id, value, onChange }) {
+  return (
+    <div>
+      <label htmlFor={id}>Publication status</label>
+      <select
+        id={id}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        {statusOptions.map((status) => (
+          <option key={status} value={status}>
+            {status.charAt(0).toUpperCase() + status.slice(1)}
+          </option>
+        ))}
+      </select>
+    </div>
+  )
+}
+
+function FormActions({ onCancel, submitLabel, saving, editingId }) {
+  return (
+    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+      <button type="submit" disabled={saving}>
+        {saving ? 'Saving...' : submitLabel}
+      </button>
+
+      {editingId && (
+        <button type="button" onClick={onCancel} disabled={saving}>
+          Cancel Editing
+        </button>
+      )}
+    </div>
+  )
+}
+
 function PortfolioManager() {
   const [activeSection, setActiveSection] = useState('projects')
 
@@ -110,14 +145,14 @@ function PortfolioManager() {
     fetchAllData()
   }, [])
 
-  useEffect(() => {
-    if (!artworkFile) return
-
-    const url = URL.createObjectURL(artworkFile)
-    setArtworkPreview(url)
-
-    return () => URL.revokeObjectURL(url)
-  }, [artworkFile])
+  useEffect(
+    () => () => {
+      if (artworkPreview.startsWith('blob:')) {
+        URL.revokeObjectURL(artworkPreview)
+      }
+    },
+    [artworkPreview]
+  )
 
   async function fetchAllData() {
     setLoading(true)
@@ -371,6 +406,7 @@ function PortfolioManager() {
     }
 
     setArtworkFile(file)
+    setArtworkPreview(URL.createObjectURL(file))
     setError('')
     setSuccess('')
   }
@@ -1110,41 +1146,6 @@ function PortfolioManager() {
       'Unknown project'
   }
 
-  function StatusSelect({ id, value, onChange }) {
-    return (
-      <div>
-        <label htmlFor={id}>Publication status</label>
-        <select
-          id={id}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-        >
-          {statusOptions.map((status) => (
-            <option key={status} value={status}>
-              {status.charAt(0).toUpperCase() + status.slice(1)}
-            </option>
-          ))}
-        </select>
-      </div>
-    )
-  }
-
-  function FormActions({ onCancel, submitLabel }) {
-    return (
-      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-        <button type="submit" disabled={saving}>
-          {saving ? 'Saving...' : submitLabel}
-        </button>
-
-        {editingId && (
-          <button type="button" onClick={onCancel} disabled={saving}>
-            Cancel Editing
-          </button>
-        )}
-      </div>
-    )
-  }
-
   return (
     <main className="admin-dashboard">
       <header>
@@ -1314,6 +1315,8 @@ function PortfolioManager() {
                   <FormActions
                     onCancel={resetCurrentForm}
                     submitLabel={editingId ? 'Update Project' : 'Add Project'}
+                    saving={saving}
+                    editingId={editingId}
                   />
                 </form>
               </section>
@@ -1445,6 +1448,8 @@ function PortfolioManager() {
                   <FormActions
                     onCancel={resetCurrentForm}
                     submitLabel={editingId ? 'Update Experience' : 'Add Experience'}
+                    saving={saving}
+                    editingId={editingId}
                   />
                 </form>
               </section>
@@ -1533,6 +1538,8 @@ function PortfolioManager() {
                   <FormActions
                     onCancel={resetCurrentForm}
                     submitLabel={editingId ? 'Update Credit' : 'Add Credit'}
+                    saving={saving}
+                    editingId={editingId}
                   />
 
                   {projects.length === 0 && (
@@ -1621,6 +1628,8 @@ function PortfolioManager() {
                   <FormActions
                     onCancel={resetCurrentForm}
                     submitLabel={editingId ? 'Update Competency' : 'Add Competency'}
+                    saving={saving}
+                    editingId={editingId}
                   />
                 </form>
               </section>
@@ -1739,6 +1748,8 @@ function PortfolioManager() {
                   <FormActions
                     onCancel={resetCurrentForm}
                     submitLabel={editingId ? 'Update Education' : 'Add Education'}
+                    saving={saving}
+                    editingId={editingId}
                   />
                 </form>
               </section>
@@ -1846,6 +1857,8 @@ function PortfolioManager() {
                   <FormActions
                     onCancel={resetCurrentForm}
                     submitLabel={editingId ? 'Update Certification' : 'Add Certification'}
+                    saving={saving}
+                    editingId={editingId}
                   />
                 </form>
               </section>
@@ -1949,6 +1962,8 @@ function PortfolioManager() {
                   <FormActions
                     onCancel={resetCurrentForm}
                     submitLabel={editingId ? 'Update Recognition' : 'Add Recognition'}
+                    saving={saving}
+                    editingId={editingId}
                   />
                 </form>
               </section>

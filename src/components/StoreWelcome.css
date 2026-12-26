@@ -1,0 +1,42 @@
+.store-welcome{--sw-line:#392c38;--sw-pink:#ff31ad;--sw-soft:#f29aca;--sw-text:#f6f1f5;--sw-muted:#b6aab6;--sw-mono:Consolas,"Courier New",monospace;width:min(1200px,calc(100% - 80px));margin:0 auto;padding:30px 0 45px;color:var(--sw-text);text-align:left}
+.store-welcome h1,.store-welcome h2,.store-welcome h3,.store-welcome p{margin:0}
+.store-welcome .sw-hero{position:relative;overflow:hidden;min-height:346px;display:grid;grid-template-columns:1.05fr .95fr;align-items:center;border:1px solid #503344;border-radius:23px;background:radial-gradient(ellipse at 80% 45%,#422035 0%,#241721 35%,#19151d 69%,#17141a 100%)}
+.store-welcome .sw-hero:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.15;background-image:linear-gradient(#9c6685 1px,transparent 1px),linear-gradient(90deg,#9c6685 1px,transparent 1px);background-size:34px 34px;mask-image:linear-gradient(90deg,transparent 32%,black 100%)}
+.store-welcome .sw-copy{position:relative;z-index:1;padding:36px 0 36px 40px}
+.store-welcome .sw-eyebrow{font:700 11px var(--sw-mono);letter-spacing:.17em;text-transform:uppercase;color:var(--sw-soft);display:flex;align-items:center;gap:10px}
+.store-welcome .sw-eyebrow:before{content:"";width:23px;height:2px;background:var(--sw-pink)}
+.store-welcome h1{font-size:clamp(42px,5.2vw,75px);letter-spacing:-.055em;line-height:1.03;margin:17px 0 14px;font-weight:750}
+.store-welcome h1 em{font-style:normal;color:var(--sw-pink)}
+.store-welcome .sw-copy p{max-width:465px;font-size:17px;color:#d1c1ce;line-height:1.55}
+.store-welcome .sw-art{position:relative;display:grid;place-items:center;min-height:340px}
+.store-welcome .sw-disc{width:min(100%,390px);height:auto;filter:drop-shadow(0 12px 24px #08050880)}
+.store-welcome .sw-art-label{position:absolute;right:18px;bottom:14px;color:#c59ab4;font:10px var(--sw-mono);letter-spacing:.14em}
+.store-welcome .sw-heading{margin:31px 0 15px;display:flex;align-items:end;justify-content:space-between;gap:15px}
+.store-welcome .sw-heading h2{font-size:27px;letter-spacing:-.035em;line-height:1.2}
+.store-welcome .sw-heading p{color:var(--sw-muted);font-size:14px;margin-top:4px}
+.store-welcome .sw-heading>span,.store-welcome .sw-index{font:11px var(--sw-mono);color:#9d8698;letter-spacing:.12em}
+.store-welcome .sw-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.store-welcome .sw-card{display:flex;flex-direction:column;min-height:222px;gap:11px;padding:21px;border:1px solid var(--sw-line);border-radius:17px;background:linear-gradient(145deg,#221b24,#18151b 75%)}
+.store-welcome .sw-card:first-child{border-color:#8e3867;background:linear-gradient(145deg,#321b2b,#1b151e 75%)}
+.store-welcome .sw-card-top{display:flex;align-items:center;justify-content:space-between}
+.store-welcome .sw-icon{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#352332;color:#ff86cc;border:1px solid #593448}
+.store-welcome .sw-icon svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.store-welcome .sw-card h3{font-size:22px;letter-spacing:-.035em;line-height:1.2}
+.store-welcome .sw-card p{font-size:14px;color:var(--sw-muted);flex:1;line-height:1.5}
+.store-welcome .sw-action{border:1px solid #634258;border-radius:10px;background:#27202a;color:#f5dceb;padding:11px 14px;display:flex;justify-content:space-between;align-items:center;font-weight:650;text-align:left;text-decoration:none}
+.store-welcome .sw-action.sw-primary{background:var(--sw-pink);border-color:var(--sw-pink);color:#190b14}
+.store-welcome .sw-action:hover{filter:brightness(1.14)}
+.store-welcome .sw-action span{font-size:20px;line-height:1}
+.store-welcome .sw-action:focus-visible{outline:2px solid #ff8dd5;outline-offset:4px}
+@media(max-width:760px){
+ .store-welcome{width:calc(100% - 32px);padding:16px 0 40px}
+ .store-welcome .sw-hero{grid-template-columns:1fr}
+ .store-welcome .sw-copy{padding:25px 22px 0}
+ .store-welcome .sw-art{min-height:190px;max-height:220px}
+ .store-welcome .sw-disc{width:220px;max-height:220px}
+ .store-welcome .sw-art-label{font-size:9px}
+ .store-welcome .sw-cards{grid-template-columns:1fr}
+ .store-welcome .sw-card{min-height:0}
+ .store-welcome .sw-heading{margin-top:24px}
+ .store-welcome .sw-heading>span{display:none}
+}

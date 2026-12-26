@@ -19,6 +19,7 @@ const Portfolio = () => {
   const [profile, setProfile] = useState(null)
   const [experience, setExperience] = useState([])
   const [projects, setProjects] = useState([])
+  const [credits, setCredits] = useState([])
   const [education, setEducation] = useState([])
   const [certifications, setCertifications] = useState([])
   const [recognition, setRecognition] = useState([])
@@ -108,6 +109,20 @@ const Portfolio = () => {
       setCertifications(certificationsResult.data || [])
       setRecognition(recognitionResult.data || [])
       setCompetencies(competenciesResult.data || [])
+      const projectIds = (projectsResult.data || []).map((project) => project.id)
+      if (projectIds.length > 0) {
+        const { data, error } = await supabase
+          .from('production_credits')
+          .select('id, project_id, artist_name, role, contribution')
+          .in('project_id', projectIds)
+
+        if (!active) return
+        if (error) {
+          console.error('Unable to load portfolio credits:', error)
+        } else {
+          setCredits(data || [])
+        }
+      }
     }
 
     loadPortfolio()
@@ -225,6 +240,13 @@ const Portfolio = () => {
                 {project.description && (
                   <p>{project.description}</p>
                 )}
+                {credits.filter((credit) => credit.project_id === project.id).map((credit) => (
+                  <p key={credit.id}>
+                    <strong>{credit.role || 'Production credit'}</strong>
+                    {credit.artist_name ? ' · ' + credit.artist_name : ''}
+                    {credit.contribution ? ' — ' + credit.contribution : ''}
+                  </p>
+                ))}
               </article>
             ))}
           </div>

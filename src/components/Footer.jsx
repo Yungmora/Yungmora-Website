@@ -4,6 +4,7 @@ const Footer = () => {
     <footer>
       <p>Producer • Beatmaker • Sound Engineer • Lagos, Nigeria</p>
 
+
       <div className="footer-socials">
         <a
           href="https://x.com/morazbeatz"

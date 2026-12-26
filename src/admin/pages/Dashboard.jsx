@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 
 const DATE_FILTERS = [
@@ -19,6 +19,39 @@ function getDateFromFilter(filter) {
   if (filter === '30d') date.setDate(date.getDate() - 29)
 
   return date.toISOString()
+}
+
+async function fetchAnalytics(dateFilter) {
+  const startDate = getDateFromFilter(dateFilter)
+  const allEvents = []
+  const batchSize = 1000
+  let offset = 0
+  let hasMore = true
+
+  while (hasMore) {
+    let query = supabase
+      .from('site_analytics_events')
+      .select(
+        'id, event_type, visitor_id, session_id, page_path, content_title, occurred_at, is_test, is_owner'
+      )
+      .eq('is_test', false)
+      .order('occurred_at', { ascending: false })
+      .range(offset, offset + batchSize - 1)
+
+    if (startDate) query = query.gte('occurred_at', startDate)
+
+    const { data, error } = await query
+    if (error) throw error
+
+    allEvents.push(...(data || []))
+    hasMore = data?.length === batchSize
+    offset += batchSize
+  }
+
+  return {
+    publicEvents: allEvents.filter((event) => event.is_owner !== true),
+    ownerEvents: allEvents.filter((event) => event.is_owner === true),
+  }
 }
 
 function formatDate(value) {
@@ -219,6 +252,7 @@ function TrendChart({ title, data, dataKey, colorClass }) {
 
 function Dashboard() {
   const [dateFilter, setDateFilter] = useState('7d')
+  const [refreshVersion, setRefreshVersion] = useState(0)
   const [events, setEvents] = useState([])
   const [ownerEvents, setOwnerEvents] = useState([])
   const [loading, setLoading] = useState(true)
@@ -226,55 +260,43 @@ function Dashboard() {
   const [result, setResult] = useState('')
   const [testing, setTesting] = useState(false)
 
-  const loadAnalytics = useCallback(async () => {
-    setLoading(true)
-    setAnalyticsError('')
-
-    try {
-      const startDate = getDateFromFilter(dateFilter)
-      const allEvents = []
-      const batchSize = 1000
-      let offset = 0
-      let hasMore = true
-
-      while (hasMore) {
-        let query = supabase
-          .from('site_analytics_events')
-          .select(
-            'id, event_type, visitor_id, session_id, page_path, content_title, occurred_at, is_test, is_owner'
-          )
-          .eq('is_test', false)
-          .order('occurred_at', { ascending: false })
-          .range(offset, offset + batchSize - 1)
-
-        if (startDate) {
-          query = query.gte('occurred_at', startDate)
-        }
-
-        const { data, error } = await query
-
-        if (error) throw error
-
-        allEvents.push(...(data || []))
-        hasMore = data?.length === batchSize
-        offset += batchSize
-      }
-
-      setEvents(allEvents.filter((event) => event.is_owner !== true))
-      setOwnerEvents(allEvents.filter((event) => event.is_owner === true))
-    } catch (error) {
-      console.error('Analytics loading failed:', error)
-      setAnalyticsError(error.message || 'Unable to load analytics.')
-      setEvents([])
-      setOwnerEvents([])
-    } finally {
-      setLoading(false)
-    }
-  }, [dateFilter])
-
   useEffect(() => {
-    loadAnalytics()
-  }, [loadAnalytics])
+    let active = true
+
+    fetchAnalytics(dateFilter)
+      .then(({ publicEvents, ownerEvents: fetchedOwnerEvents }) => {
+        if (!active) return
+        setEvents(publicEvents)
+        setOwnerEvents(fetchedOwnerEvents)
+        setAnalyticsError('')
+      })
+      .catch((error) => {
+        if (!active) return
+        console.error('Analytics loading failed:', error)
+        setAnalyticsError(error.message || 'Unable to load analytics.')
+        setEvents([])
+        setOwnerEvents([])
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [dateFilter, refreshVersion])
+
+  function handleDateFilterChange(event) {
+    if (event.target.value !== dateFilter) {
+      setLoading(true)
+      setDateFilter(event.target.value)
+    }
+  }
+
+  function handleAnalyticsRefresh() {
+    setLoading(true)
+    setRefreshVersion((current) => current + 1)
+  }
 
   async function testAdminAccess() {
     setTesting(true)
@@ -406,7 +428,7 @@ function Dashboard() {
           <div className="analytics-controls">
             <select
               value={dateFilter}
-              onChange={(event) => setDateFilter(event.target.value)}
+              onChange={handleDateFilterChange}
               aria-label="Analytics date range"
             >
               {DATE_FILTERS.map((filter) => (
@@ -419,7 +441,7 @@ function Dashboard() {
             <button
               type="button"
               className="btn"
-              onClick={loadAnalytics}
+              onClick={handleAnalyticsRefresh}
               disabled={loading}
             >
               {loading ? 'Refreshing...' : 'Refresh'}

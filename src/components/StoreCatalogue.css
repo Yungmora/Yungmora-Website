@@ -1,0 +1,107 @@
+
+.store-catalogue-toolbar {
+  display: grid;
+  grid-template-columns: minmax(220px, 2fr) minmax(160px, 1fr) minmax(160px, 1fr) auto;
+  align-items: end;
+  gap: 14px;
+  margin: 30px 0 12px;
+  padding: 20px;
+  border: 1px solid rgba(212, 175, 55, 0.2);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.store-catalogue-toolbar label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.store-catalogue-toolbar input,
+.store-catalogue-toolbar select {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid rgba(212, 175, 55, 0.3);
+  border-radius: 8px;
+  background: #151515;
+  color: #fff;
+  font: inherit;
+}
+
+.store-catalogue-toolbar input:focus,
+.store-catalogue-toolbar select:focus {
+  outline: 2px solid #c9a646;
+  outline-offset: 2px;
+}
+
+.store-clear-filters {
+  min-height: 46px;
+  padding: 10px 16px;
+  border: 1px solid rgba(212, 175, 55, 0.5);
+  border-radius: 8px;
+  background: transparent;
+  color: #d9b75b;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+
+.store-clear-filters:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.store-catalogue-results {
+  margin: 14px 0 20px;
+  color: #aaa;
+  font-size: 0.9rem;
+}
+
+.store-catalogue-results p {
+  margin: 0;
+}
+
+.store-featured-label {
+  display: inline-block;
+  margin-bottom: 12px;
+  padding: 5px 10px;
+  border-radius: 5px;
+  background: rgba(201, 166, 70, 0.15);
+  color: #d9b75b;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.store-no-results {
+  margin-top: 20px;
+  text-align: center;
+}
+
+@media (max-width: 850px) {
+  .store-catalogue-toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .store-catalogue-search {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 520px) {
+  .store-catalogue-toolbar {
+    grid-template-columns: 1fr;
+    padding: 15px;
+  }
+
+  .store-catalogue-search {
+    grid-column: auto;
+  }
+
+  .store-clear-filters {
+    width: 100%;
+  }
+}

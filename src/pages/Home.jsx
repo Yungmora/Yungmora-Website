@@ -107,21 +107,32 @@ const Home = () => {
           .order("display_order", { ascending: true })
       ]);
 
-      if (!homepageResult.error) {
-        const sections = {};
-
+      const sections = {};
+      if (homepageResult.error) {
+        console.error(
+          "Homepage sections could not be loaded:",
+          homepageResult.error
+        );
+      } else {
         (homepageResult.data || []).forEach((record) => {
           sections[record.section_key] = record.content || {};
         });
-
-        setHomepageContent(sections);
       }
 
-      if (!servicesResult.error) {
-        setPublishedServices(servicesResult.data || []);
+      if (servicesResult.error) {
+        console.error(
+          "Published services could not be loaded:",
+          servicesResult.error
+        );
       }
+
+      return {
+        sections,
+        services: servicesResult.error ? [] : servicesResult.data || []
+      };
     } catch (error) {
       console.error("Homepage CMS content could not be loaded:", error);
+      return { sections: {}, services: [] };
     }
   };
 
@@ -142,8 +153,6 @@ const Home = () => {
   };
 
   const loadPollResults = () => {
-    setResultsLoading(true);
-
     const callbackName =
       "yungMoraPollResults_" + Date.now();
 
@@ -168,9 +177,24 @@ const Home = () => {
     document.body.appendChild(script);
   };
 
+  const refreshPollResults = () => {
+    setResultsLoading(true);
+    loadPollResults();
+  };
+
   useEffect(() => {
     loadPollResults();
-    loadHomepageContent();
+    let active = true;
+
+    loadHomepageContent().then(({ sections, services }) => {
+      if (!active) return;
+      setHomepageContent(sections);
+      setPublishedServices(services);
+    });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleSubmit = async () => {
@@ -732,7 +756,7 @@ const Home = () => {
               <button
                 type="button"
                 className="btn secondary"
-                onClick={loadPollResults}
+                onClick={refreshPollResults}
               >
                 Refresh Community Results
               </button>

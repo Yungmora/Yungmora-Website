@@ -1,8 +1,4 @@
-import { useState } from 'react';
-
 const FormPage = () => {
-  const [formData, setFormData] = useState({});
-
   const handleSubmit = (e) => {
     e.preventDefault();
     alert("✅ Thank you! Your form has been submitted successfully.\nYungMora will contact you soon.");

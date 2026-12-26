@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { Outlet, useNavigate } from 'react-router-dom'
 import AdminSidebar from '../components/AdminSidebar'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import '../styles/admin.css'
 
 function AdminLayout() {
