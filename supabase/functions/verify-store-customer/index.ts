@@ -39,7 +39,36 @@ export default {
       }
 
       if (!customer) {
-        return respond("Store customer account not found.", 403);
+        const email = user.email?.trim().toLowerCase();
+
+        if (!email) {
+          return respond("Store customer account not found.", 403);
+        }
+
+        const { data: guestCustomer, error: guestCustomerError } =
+          await ctx.supabaseAdmin
+            .from("store_customers")
+            .select("id, customer_type")
+            .eq("email", email)
+            .eq("customer_type", "guest")
+            .is("user_id", null)
+            .limit(1)
+            .maybeSingle();
+
+        if (guestCustomerError) {
+          console.error("Guest purchase lookup failed:", guestCustomerError);
+          return respond("Unable to verify guest purchase access.", 500);
+        }
+
+        if (!guestCustomer) {
+          return respond("Store customer account not found.", 403);
+        }
+
+        return Response.json({
+          success: true,
+          customer_id: guestCustomer.id,
+          customer_type: guestCustomer.customer_type,
+        });
       }
 
       return Response.json({

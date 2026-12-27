@@ -120,18 +120,45 @@ function MusicManager() {
 
     const tracksWithAudio = await Promise.all(
       (data || []).map(async (track) => {
-        if (!track.audio_file) return { ...track, audioUrl: null }
+        let audioUrl = null
 
-        try {
-          const audioUrl = await getFileUrl('music-audio', track.audio_file)
-          return { ...track, audioUrl }
-        } catch {
-          return { ...track, audioUrl: null }
+        if (track.audio_file) {
+          try {
+            audioUrl = await getFileUrl('music-audio', track.audio_file)
+          } catch {
+            audioUrl = null
+          }
+        }
+
+        const { count: playCount, error: playCountError } = await supabase
+          .from('site_analytics_events')
+          .select('id', { count: 'exact', head: true })
+          .eq('event_type', 'music_play')
+          .eq('content_id', track.id)
+          .eq('is_test', false)
+          .eq('is_owner', false)
+
+        if (playCountError) {
+          console.error(
+            `Unable to load play count for ${track.title}:`,
+            playCountError
+          )
+        }
+
+        return {
+          ...track,
+          audioUrl,
+          playCount: playCountError ? null : playCount ?? 0,
         }
       })
     )
 
     setTracks(tracksWithAudio)
+    if (tracksWithAudio.some((track) => track.playCount === null)) {
+      setError(
+        'Some track play counts could not be loaded. Check analytics permissions and refresh.'
+      )
+    }
     setTracksLoading(false)
   }
 
@@ -1036,6 +1063,12 @@ function MusicManager() {
                       Type: {track.is_instrumental ? 'Instrumental' : 'Vocal'}
                     </p>
                     <p>Status: {track.status}</p>
+                    <p>
+                      Qualified public plays (all time):{' '}
+                      {track.playCount === null
+                        ? 'Unavailable'
+                        : track.playCount.toLocaleString()}
+                    </p>
                     <p>
                       Duration:{' '}
                       {track.duration_seconds == null

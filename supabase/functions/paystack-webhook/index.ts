@@ -613,7 +613,7 @@ export default {
           await admin
             .from("store_payments")
             .update({
-              status: "success",
+              status: "successful",
               verified_at: new Date().toISOString(),
               provider_metadata: {
                 ...previousMetadata,

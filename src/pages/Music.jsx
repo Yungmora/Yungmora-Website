@@ -4,6 +4,12 @@ import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { getFileUrl } from "../lib/storage";
 import { recordAnalyticsEvent } from "../lib/analytics";
+import {
+  accumulatePlaybackTime,
+  clearPlaybackPosition,
+  resetPlaybackProgress,
+  startPlaybackSegment,
+} from "../lib/music-playback";
 
 const publicAsset = (path) =>
   `${import.meta.env.BASE_URL}${path
@@ -175,12 +181,7 @@ const Music = () => {
   const handleAudioTimeUpdate = (event, track) => {
     const audio = event.currentTarget;
 
-    if (
-      audio.currentTime >= 30 &&
-      audio.dataset.counted !== "true"
-    ) {
-      audio.dataset.counted = "true";
-
+    if (accumulatePlaybackTime(audio, audio.currentTime)) {
       recordAnalyticsEvent({
         event_type: "music_play",
         page_path: "/music",
@@ -190,9 +191,27 @@ const Music = () => {
     }
   };
 
+  const handleAudioPlay = (event) => {
+    startPlaybackSegment(event.currentTarget);
+  };
+
+  const handleAudioPause = (event) => {
+    clearPlaybackPosition(event.currentTarget);
+  };
+
+  const handleAudioSeeking = (event) => {
+    clearPlaybackPosition(event.currentTarget);
+  };
+
+  const handleAudioSeeked = (event) => {
+    const audio = event.currentTarget;
+
+    if (!audio.paused) startPlaybackSegment(audio);
+  };
+
   // Allow another play to count after the preview finishes.
   const handleAudioEnded = (event) => {
-    delete event.currentTarget.dataset.counted;
+    resetPlaybackProgress(event.currentTarget);
   };
 
   return (
@@ -459,6 +478,10 @@ const Music = () => {
                                     controlsList="nodownload"
                                     onContextMenu={protectPreview}
                                     key={selectedTrack.id}
+                                    onPlay={handleAudioPlay}
+                                    onPause={handleAudioPause}
+                                    onSeeking={handleAudioSeeking}
+                                    onSeeked={handleAudioSeeked}
                                     onTimeUpdate={(event) =>
                                       handleAudioTimeUpdate(
                                         event,

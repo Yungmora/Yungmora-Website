@@ -32,7 +32,7 @@ async function fetchAnalytics(dateFilter) {
     let query = supabase
       .from('site_analytics_events')
       .select(
-        'id, event_type, visitor_id, session_id, page_path, content_title, occurred_at, is_test, is_owner'
+        'id, event_type, visitor_id, session_id, page_path, content_id, content_title, occurred_at, is_test, is_owner'
       )
       .eq('is_test', false)
       .order('occurred_at', { ascending: false })
@@ -385,12 +385,19 @@ function Dashboard() {
   const trackCounts = new Map()
 
   musicPlays.forEach((event) => {
-    const title = event.content_title || 'Untitled track'
-    trackCounts.set(title, (trackCounts.get(title) || 0) + 1)
+    const key = event.content_id
+      ? `id:${event.content_id}`
+      : `title:${event.content_title || 'unknown-track'}`
+    const current = trackCounts.get(key)
+
+    trackCounts.set(key, {
+      id: event.content_id || null,
+      title: current?.title || event.content_title || 'Untitled track',
+      plays: (current?.plays || 0) + 1,
+    })
   })
 
-  const popularTracks = [...trackCounts.entries()]
-    .map(([title, plays]) => ({ title, plays }))
+  const popularTracks = [...trackCounts.values()]
     .sort((a, b) => b.plays - a.plays)
     .slice(0, 5)
 
@@ -573,7 +580,7 @@ function Dashboard() {
                 </thead>
                 <tbody>
                   {popularTracks.map((track) => (
-                    <tr key={track.title}>
+                    <tr key={track.id || track.title}>
                       <td>{track.title}</td>
                       <td>{track.plays.toLocaleString()}</td>
                     </tr>

@@ -18,9 +18,12 @@ function StorePaymentReturn() {
     verificationStarted.current = true
 
     async function verifyPayment() {
+      const callbackSearchParams = new URLSearchParams(window.location.search)
       const paymentReference =
         searchParams.get('reference') ||
-        searchParams.get('trxref')
+        searchParams.get('trxref') ||
+        callbackSearchParams.get('reference') ||
+        callbackSearchParams.get('trxref')
 
       if (!paymentReference) {
         setStatus('error')
@@ -33,22 +36,28 @@ function StorePaymentReturn() {
       setReference(paymentReference)
 
       try {
+        const { error: sessionError } = await supabase.auth.getSession()
+
+        if (sessionError) {
+          throw sessionError
+        }
+
         const isLocalTest =
-  window.location.hostname === 'localhost' ||
-  window.location.hostname === '127.0.0.1'
+          window.location.hostname === 'localhost' ||
+          window.location.hostname === '127.0.0.1'
 
-const verifyFunction = isLocalTest
-  ? 'verify-paystack-test'
-  : 'verify-paystack'
+        const verifyFunction = isLocalTest
+          ? 'verify-paystack-test'
+          : 'verify-paystack'
 
-const { data, error } = await supabase.functions.invoke(
-  verifyFunction,
-  {
-    body: {
-      reference: paymentReference,
-    },
-  }
-)
+        const { data, error } = await supabase.functions.invoke(
+          verifyFunction,
+          {
+            body: {
+              reference: paymentReference,
+            },
+          }
+        )
 
         if (error) {
           console.error('Payment verification request error:', error)

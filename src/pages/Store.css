@@ -223,6 +223,65 @@
   max-width: 230px;
 }
 
+.store-account {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.store-account > h1,
+.store-account > section > h2 {
+  color: #fff;
+}
+
+.store-account article {
+  margin: 20px 0;
+  padding: 22px;
+  border: 1px solid var(--store-border);
+  border-radius: 12px;
+  background: var(--store-surface);
+}
+
+.store-account-item {
+  margin: 12px 0;
+  padding: 14px;
+  border-radius: 8px;
+  background: #111;
+}
+
+.store-account-item > p,
+.store-account-download > span {
+  color: var(--store-muted);
+}
+
+.store-account-download {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.store-account-download .store-action-button {
+  width: auto;
+  min-width: 140px;
+  margin: 0;
+}
+
+.store-download-error,
+.store-download-success {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 13px;
+}
+
+.store-download-error {
+  color: #ff8b8b;
+}
+
+.store-download-success {
+  color: #9de2ad;
+}
+
 /* CHECKOUT OVERLAY */
 
 .store-checkout-overlay {

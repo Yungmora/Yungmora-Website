@@ -293,7 +293,7 @@ export default {
         const { error: updatePaymentError } = await db
           .from("store_payments")
           .update({
-            status: "success",
+            status: "successful",
             verified_at: nowIso,
             provider_metadata: {
               ...existingMetadata,
@@ -320,7 +320,7 @@ export default {
           reference,
           order_id: order.id,
           order_number: order.order_number,
-          payment_status: "success",
+          payment_status: "successful",
         });
       } catch (error) {
         console.error(

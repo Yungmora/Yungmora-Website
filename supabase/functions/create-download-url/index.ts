@@ -53,9 +53,9 @@ export default {
         );
       }
 
-      // 3. Find the authenticated registered customer.
+      // 3. Resolve registered and guest purchases belonging to this identity.
       const {
-        data: customer,
+        data: registeredCustomer,
         error: customerError,
       } = await ctx.supabaseAdmin
         .from("store_customers")
@@ -69,7 +69,29 @@ export default {
         return respond("Unable to verify customer account.", 500);
       }
 
-      if (!customer) {
+      const email = user.email?.trim().toLowerCase();
+      const { data: guestCustomers, error: guestCustomersError } = email
+        ? await ctx.supabaseAdmin
+          .from("store_customers")
+          .select("id")
+          .eq("email", email)
+          .eq("customer_type", "guest")
+          .is("user_id", null)
+        : { data: [], error: null };
+
+      if (guestCustomersError) {
+        console.error("Guest customer lookup failed:", guestCustomersError);
+        return respond("Unable to verify guest purchase access.", 500);
+      }
+
+      const customerIds = [
+        ...new Set([
+          ...(registeredCustomer ? [registeredCustomer.id] : []),
+          ...(guestCustomers ?? []).map((customer) => customer.id),
+        ]),
+      ];
+
+      if (customerIds.length === 0) {
         return respond("Store customer account not found.", 403);
       }
 
@@ -83,7 +105,7 @@ export default {
           "id, customer_id, order_item_id, product_id, starts_at, expires_at, status",
         )
         .eq("id", entitlementId)
-        .eq("customer_id", customer.id)
+        .in("customer_id", customerIds)
         .maybeSingle();
 
       if (entitlementError) {
@@ -147,7 +169,7 @@ export default {
         .from("store_orders")
         .select("id, customer_id, status, total_amount, currency")
         .eq("id", orderItem.order_id)
-        .eq("customer_id", customer.id)
+        .eq("customer_id", entitlement.customer_id)
         .maybeSingle();
 
       if (orderError) {
@@ -198,7 +220,7 @@ export default {
         error: fileError,
       } = await ctx.supabaseAdmin
         .from("store_product_files")
-        .select("id, storage_path")
+        .select("id, storage_path, file_name")
         .eq("id", productFileId)
         .eq("product_id", entitlement.product_id)
         .eq("is_active", true)
@@ -222,6 +244,7 @@ export default {
         .createSignedUrl(
           productFile.storage_path,
           SIGNED_URL_EXPIRY_SECONDS,
+          { download: productFile.file_name || true },
         );
 
       if (signedError || !signedData?.signedUrl) {
@@ -237,12 +260,12 @@ export default {
         .from("store_download_logs")
         .insert({
           entitlement_id: entitlement.id,
-          customer_id: customer.id,
+          customer_id: entitlement.customer_id,
           product_id: entitlement.product_id,
           product_file_id: productFile.id,
           status: "authorized",
         })
-        .select("id")
+        .select("id, requested_at")
         .single();
 
       if (logError) {
@@ -256,6 +279,7 @@ export default {
         download_url: signedData.signedUrl,
         expires_in: SIGNED_URL_EXPIRY_SECONDS,
         download_log_id: downloadLog.id,
+        authorized_at: downloadLog.requested_at,
       });
 
     } catch (error) {

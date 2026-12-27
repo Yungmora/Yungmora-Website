@@ -1,6 +1,6 @@
 
 import { useState, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Turnstile } from '@marsidev/react-turnstile'
 import { supabase } from '../lib/supabase'
 
@@ -87,6 +87,13 @@ function StoreLogin() {
       <div className="store-login-card">
         <h1>Digital Store</h1>
         <p>Sign in to access your purchases.</p>
+        <p>
+          Purchased as a guest?{' '}
+          <Link to="/store/register">
+            Create an account with the same email you used at checkout
+          </Link>
+          . Verify that email to access eligible purchases.
+        </p>
 
         <form onSubmit={handleSubmit}>
           <label htmlFor="store-email">

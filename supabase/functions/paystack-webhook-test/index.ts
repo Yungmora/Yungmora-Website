@@ -1,4 +1,3 @@
-
 import "@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "@supabase/server";
 
@@ -31,8 +30,7 @@ function constantTimeEqual(a: string, b: string): boolean {
   let difference = 0;
 
   for (let i = 0; i < a.length; i++) {
-    difference |=
-      a.charCodeAt(i) ^ b.charCodeAt(i);
+    difference |= a.charCodeAt(i) ^ b.charCodeAt(i);
   }
 
   return difference === 0;
@@ -50,10 +48,13 @@ async function createHmac(
     ["sign"],
   );
 
+  const messageBuffer = new ArrayBuffer(message.byteLength);
+  new Uint8Array(messageBuffer).set(message);
+
   const signature = await crypto.subtle.sign(
     "HMAC",
     key,
-    message,
+    messageBuffer,
   );
 
   return bytesToHex(new Uint8Array(signature));
@@ -63,9 +64,7 @@ function combineBytes(
   first: Uint8Array,
   second: Uint8Array,
 ): Uint8Array {
-  const result = new Uint8Array(
-    first.length + second.length,
-  );
+  const result = new Uint8Array(first.length + second.length);
 
   result.set(first, 0);
   result.set(second, first.length);
@@ -122,30 +121,19 @@ async function verifyNewSignature(
 
   const now = Math.floor(Date.now() / 1000);
 
-  if (
-    Math.abs(now - timestamp) >
-    SIGNATURE_TOLERANCE_SECONDS
-  ) {
+  if (Math.abs(now - timestamp) > SIGNATURE_TOLERANCE_SECONDS) {
     return false;
   }
 
-  const timestampBytes = encoder.encode(
-    `${timestamp}.`,
-  );
-
-  const signedMessage = combineBytes(
-    timestampBytes,
-    rawBody,
-  );
+  const timestampBytes = encoder.encode(`${timestamp}.`);
+  const signedMessage = combineBytes(timestampBytes, rawBody);
 
   const expected = await createHmac(
     signingSecret,
     signedMessage,
   );
 
-  return signatures.some((signature) =>
-    constantTimeEqual(expected, signature)
-  );
+  return signatures.some((signature) => constantTimeEqual(expected, signature));
 }
 
 async function verifyLegacySignature(
@@ -157,10 +145,7 @@ async function verifyLegacySignature(
     return false;
   }
 
-  const expected = await createHmac(
-    secretKey,
-    rawBody,
-  );
+  const expected = await createHmac(secretKey, rawBody);
 
   return constantTimeEqual(expected, signature);
 }
@@ -215,10 +200,7 @@ export default {
         return jsonResponse("Method not allowed.", 405);
       }
 
-      const secretKey = Deno.env.get(
-        "PAYSTACK_TEST_SECRET_KEY",
-      );
-
+      const secretKey = Deno.env.get("PAYSTACK_TEST_SECRET_KEY");
       const signingSecret = Deno.env.get(
         "PAYSTACK_TEST_WEBHOOK_SIGNING_SECRET",
       );
@@ -243,14 +225,9 @@ export default {
 
       try {
         // Read the exact original bytes before parsing JSON.
-        const rawBody = new Uint8Array(
-          await req.arrayBuffer(),
-        );
+        const rawBody = new Uint8Array(await req.arrayBuffer());
 
-        const newSignature = req.headers.get(
-          "Paystack-Signature",
-        );
-
+        const newSignature = req.headers.get("Paystack-Signature");
         const legacySignature = req.headers.get(
           "x-paystack-signature",
         );
@@ -265,8 +242,7 @@ export default {
             signingSecret,
           );
 
-          // Do not downgrade to legacy verification
-          // when a new signature is present but invalid.
+          // Do not downgrade when a new signature is present but invalid.
           if (!signatureValid) {
             return jsonResponse(
               "Invalid Paystack webhook signature.",
@@ -274,8 +250,7 @@ export default {
             );
           }
         } else if (legacySignature) {
-          // Temporary compatibility while Paystack
-          // transitions webhook delivery to the new header.
+          // Temporary compatibility during the header transition.
           signatureValid = await verifyLegacySignature(
             rawBody,
             legacySignature,
@@ -309,10 +284,7 @@ export default {
             new TextDecoder().decode(rawBody),
           );
         } catch {
-          return jsonResponse(
-            "Invalid webhook JSON.",
-            400,
-          );
+          return jsonResponse("Invalid webhook JSON.", 400);
         }
 
         // We only fulfil successful charges.
@@ -344,13 +316,12 @@ export default {
         const admin = ctx.supabaseAdmin;
 
         // Find the payment created by our checkout function.
-        const { data: payment, error: paymentError } =
-          await admin
-            .from("store_payments")
-            .select("*")
-            .eq("provider", "paystack")
-            .eq("provider_reference", reference)
-            .maybeSingle();
+        const { data: payment, error: paymentError } = await admin
+          .from("store_payments")
+          .select("*")
+          .eq("provider", "paystack")
+          .eq("provider_reference", reference)
+          .maybeSingle();
 
         if (paymentError) {
           console.error(
@@ -365,23 +336,18 @@ export default {
         }
 
         if (!payment) {
-          console.warn(
-            "No matching store payment:",
-            reference,
-          );
+          console.warn("No matching store payment:", reference);
 
-          // This is not one of our transactions.
           return jsonResponse(
             "Transaction not found; event acknowledged.",
           );
         }
 
-        const { data: order, error: orderError } =
-          await admin
-            .from("store_orders")
-            .select("*")
-            .eq("id", payment.order_id)
-            .maybeSingle();
+        const { data: order, error: orderError } = await admin
+          .from("store_orders")
+          .select("*")
+          .eq("id", payment.order_id)
+          .maybeSingle();
 
         if (orderError || !order) {
           console.error(
@@ -395,12 +361,40 @@ export default {
           );
         }
 
-        // Independently verify the transaction with Paystack.
-        const transaction =
-          await verifyPaystackTransaction(
-            reference,
-            secretKey,
+        const eligiblePaymentStatuses = [
+          "pending",
+          "successful",
+        ];
+        const eligibleOrderStatuses = [
+          "pending",
+          "awaiting_payment",
+          "paid",
+        ];
+
+        if (
+          !eligiblePaymentStatuses.includes(payment.status) ||
+          !eligibleOrderStatuses.includes(order.status)
+        ) {
+          console.error(
+            "Refusing to fulfil payment for an ineligible order state:",
+            {
+              reference,
+              paymentStatus: payment.status,
+              orderStatus: order.status,
+            },
           );
+
+          return jsonResponse(
+            "Payment or order is not eligible for fulfilment.",
+            409,
+          );
+        }
+
+        // Independently verify the transaction with Paystack.
+        const transaction = await verifyPaystackTransaction(
+          reference,
+          secretKey,
+        );
 
         if (
           transaction.status !== "success" ||
@@ -418,9 +412,7 @@ export default {
 
         const paymentAmount = Number(payment.amount);
         const orderAmount = Number(order.total_amount);
-        const transactionAmount = Number(
-          transaction.amount,
-        );
+        const transactionAmount = Number(transaction.amount);
 
         if (
           !Number.isFinite(paymentAmount) ||
@@ -428,15 +420,12 @@ export default {
           transactionAmount !== Math.round(paymentAmount * 100) ||
           transactionAmount !== Math.round(orderAmount * 100)
         ) {
-          console.error(
-            "Payment amount mismatch:",
-            {
-              reference,
-              transactionAmount,
-              paymentAmount,
-              orderAmount,
-            },
-          );
+          console.error("Payment amount mismatch:", {
+            reference,
+            transactionAmount,
+            paymentAmount,
+            orderAmount,
+          });
 
           return jsonResponse(
             "Payment amount does not match the order.",
@@ -460,11 +449,10 @@ export default {
         }
 
         // Retrieve the items belonging to this order.
-        const { data: orderItems, error: itemsError } =
-          await admin
-            .from("store_order_items")
-            .select("*")
-            .eq("order_id", order.id);
+        const { data: orderItems, error: itemsError } = await admin
+          .from("store_order_items")
+          .select("*")
+          .eq("order_id", order.id);
 
         if (itemsError) {
           console.error(
@@ -479,10 +467,7 @@ export default {
         }
 
         if (!orderItems || orderItems.length === 0) {
-          console.error(
-            "Order has no items:",
-            order.id,
-          );
+          console.error("Order has no items:", order.id);
 
           return jsonResponse(
             "Order contains no items.",
@@ -505,12 +490,11 @@ export default {
             );
           }
 
-          const { data: licence, error: licenceError } =
-            await admin
-              .from("store_licence_types")
-              .select("*")
-              .eq("id", item.licence_type_id)
-              .maybeSingle();
+          const { data: licence, error: licenceError } = await admin
+            .from("store_licence_types")
+            .select("*")
+            .eq("id", item.licence_type_id)
+            .maybeSingle();
 
           if (licenceError || !licence) {
             console.error(
@@ -527,37 +511,25 @@ export default {
           const startsAt = new Date();
           let expiresAt: string | null = null;
 
+          // Permanent and custom licences do not expire automatically.
+          // Time-limited licences require a valid positive duration.
           if (
-  !licence.is_permanent &&
-  !licence.is_custom
-) {
-  const duration = Number(licence.duration_days);
-
-  if (
-    licence.duration_days === null ||
-    licence.duration_days === undefined ||
-    !Number.isInteger(duration) ||
-    duration <= 0
-  ) {
-    return jsonResponse(
-      "Invalid licence duration.",
-      500,
-    );
-  }
-
-  expiresAt = new Date(
-    startsAt.getTime() +
-      duration * 24 * 60 * 60 * 1000,
-  ).toISOString();
-}
-            const duration = Number(
-              licence.duration_days,
-            );
+            !licence.is_permanent &&
+            !licence.is_custom
+          ) {
+            const duration = Number(licence.duration_days);
 
             if (
-              !Number.isFinite(duration) ||
+              licence.duration_days === null ||
+              licence.duration_days === undefined ||
+              !Number.isInteger(duration) ||
               duration <= 0
             ) {
+              console.error("Invalid licence duration:", {
+                licenceId: licence.id,
+                durationDays: licence.duration_days,
+              });
+
               return jsonResponse(
                 "Invalid licence duration.",
                 500,
@@ -582,13 +554,12 @@ export default {
         }
 
         // Create entitlements idempotently.
-        const { error: entitlementError } =
-          await admin
-            .from("store_entitlements")
-            .upsert(entitlements, {
-              onConflict: "order_item_id",
-              ignoreDuplicates: true,
-            });
+        const { error: entitlementError } = await admin
+          .from("store_entitlements")
+          .upsert(entitlements, {
+            onConflict: "order_item_id",
+            ignoreDuplicates: true,
+          });
 
         if (entitlementError) {
           console.error(
@@ -602,30 +573,26 @@ export default {
           );
         }
 
-        const previousMetadata =
-          payment.provider_metadata &&
-          typeof payment.provider_metadata === "object"
-            ? payment.provider_metadata
-            : {};
+        const previousMetadata = payment.provider_metadata &&
+            typeof payment.provider_metadata === "object"
+          ? payment.provider_metadata
+          : {};
 
         // Mark the payment successful.
-        const { error: updatePaymentError } =
-          await admin
-            .from("store_payments")
-            .update({
-              status: "success",
-              verified_at: new Date().toISOString(),
-              provider_metadata: {
-                ...previousMetadata,
-                webhook_verified: true,
-                webhook_event: event.event,
-                paystack_transaction_id:
-                  transaction.id ?? null,
-                paystack_channel:
-                  transaction.channel ?? null,
-              },
-            })
-            .eq("id", payment.id);
+        const { error: updatePaymentError } = await admin
+          .from("store_payments")
+          .update({
+            status: "successful",
+            verified_at: new Date().toISOString(),
+            provider_metadata: {
+              ...previousMetadata,
+              webhook_verified: true,
+              webhook_event: event.event,
+              paystack_transaction_id: transaction.id ?? null,
+              paystack_channel: transaction.channel ?? null,
+            },
+          })
+          .eq("id", payment.id);
 
         if (updatePaymentError) {
           console.error(
@@ -640,13 +607,10 @@ export default {
         }
 
         // Mark the order as paid.
-        const { error: updateOrderError } =
-          await admin
-            .from("store_orders")
-            .update({
-              status: "paid",
-            })
-            .eq("id", order.id);
+        const { error: updateOrderError } = await admin
+          .from("store_orders")
+          .update({ status: "paid" })
+          .eq("id", order.id);
 
         if (updateOrderError) {
           console.error(
@@ -674,9 +638,7 @@ export default {
       } catch (error) {
         console.error(
           "Paystack webhook processing error:",
-          error instanceof Error
-            ? error.message
-            : error,
+          error instanceof Error ? error.message : error,
         );
 
         // A server error allows Paystack to retry delivery.

@@ -139,7 +139,11 @@ function StoreRegister() {
       <div className="store-register-card">
         <h1>Create Your Store Account</h1>
 
-        <p>Register to access your digital purchases.</p>
+        <p>
+          Use the same email you used at guest checkout. After verifying your
+          email and signing in, eligible guest purchases will appear in your
+          account.
+        </p>
 
         <form onSubmit={handleSubmit}>
           <label htmlFor="register-name">
