@@ -6,6 +6,7 @@ const BUCKET = 'digital-products'
 const MAX_FILE_SIZE = 50 * 1024 * 1024
 
 const EMPTY_FORM = {
+  product_licence_ids: [],
   file_label: '',
   version: '1.0.0',
   software_name: '',
@@ -13,9 +14,23 @@ const EMPTY_FORM = {
   display_order: 0,
 }
 
+function getOfferLabel(offer) {
+  const licenceName =
+    offer.store_licence_types?.name ||
+    offer.store_licence_types?.code ||
+    'Licence offer'
+  const price = offer.is_quote_only
+    ? 'quote only'
+    : `${offer.currency} ${Number(offer.price).toLocaleString()}`
+
+  return `${licenceName} - ${price} (${offer.id.slice(0, 8)})`
+}
+
 export default function StoreProductFilesManager() {
   const [products, setProducts] = useState([])
   const [files, setFiles] = useState([])
+  const [productOffers, setProductOffers] = useState([])
+  const [fileOfferSelections, setFileOfferSelections] = useState({})
   const [selectedProduct, setSelectedProduct] = useState('')
   const [selectedFile, setSelectedFile] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
@@ -57,33 +72,62 @@ export default function StoreProductFilesManager() {
   async function loadFiles(productId) {
     setError('')
 
-    const { data, error: fetchError } = await supabase
-      .from('store_product_files')
-      .select(`
-        id,
-        product_id,
-        file_label,
-        storage_path,
-        file_name,
-        file_format,
-        mime_type,
-        file_size_bytes,
-        version,
-        software_name,
-        compatibility_notes,
-        is_active,
-        display_order,
-        created_at
-      `)
-      .eq('product_id', productId)
-      .order('display_order', { ascending: true })
+    const [fileResult, offerResult, mappingResult] = await Promise.all([
+      supabase
+        .from('store_product_files')
+        .select(`
+          id,
+          product_id,
+          file_label,
+          storage_path,
+          file_name,
+          file_format,
+          mime_type,
+          file_size_bytes,
+          version,
+          software_name,
+          compatibility_notes,
+          is_active,
+          display_order,
+          created_at
+        `)
+        .eq('product_id', productId)
+        .order('display_order', { ascending: true }),
+      supabase
+        .from('store_product_licences')
+        .select('id, licence_type_id, price, currency, is_quote_only, is_active, store_licence_types(name, code)')
+        .eq('product_id', productId)
+        .order('created_at', { ascending: true }),
+      supabase
+        .from('store_product_licence_files')
+        .select('product_file_id, product_licence_id')
+        .eq('product_id', productId),
+    ])
 
-    if (fetchError) {
-      setError(fetchError.message)
+    if (fileResult.error || offerResult.error || mappingResult.error) {
+      setError(
+        fileResult.error?.message ||
+          offerResult.error?.message ||
+          mappingResult.error?.message ||
+          'Unable to load product files and licence offers.'
+      )
       return
     }
 
-    setFiles(data || [])
+    const mappingRows = mappingResult.data || []
+    const loadedFiles = (fileResult.data || []).map(file => ({
+      ...file,
+      package_offer_ids: mappingRows
+        .filter(mapping => mapping.product_file_id === file.id)
+        .map(mapping => mapping.product_licence_id),
+    }))
+    setFiles(loadedFiles)
+    setProductOffers(offerResult.data || [])
+    setFileOfferSelections(
+      Object.fromEntries(
+        loadedFiles.map(file => [file.id, file.package_offer_ids])
+      )
+    )
   }
 
   function updateForm(event) {
@@ -102,6 +146,19 @@ export default function StoreProductFilesManager() {
 
     if (!selectedProduct) {
       setError('Please select a product.')
+      return
+    }
+
+    if (
+      form.product_licence_ids.length === 0 ||
+      form.product_licence_ids.some(
+        productLicenceId =>
+          !productOffers.some(
+            offer => offer.id === productLicenceId && offer.is_active
+          )
+      )
+    ) {
+      setError('Select at least one active licence offer for this file.')
       return
     }
 
@@ -158,9 +215,11 @@ export default function StoreProductFilesManager() {
       is_active: true,
     }
 
-    const { error: insertError } = await supabase
+    const { data: savedFile, error: insertError } = await supabase
       .from('store_product_files')
       .insert(record)
+      .select('id')
+      .single()
 
     if (insertError) {
       const { error: cleanupError } = await supabase.storage
@@ -174,6 +233,25 @@ export default function StoreProductFilesManager() {
       }
 
       setError(message)
+      setUploading(false)
+      return
+    }
+
+    const { error: mappingError } = await supabase
+      .from('store_product_licence_files')
+      .insert(
+        form.product_licence_ids.map(productLicenceId => ({
+          product_id: selectedProduct,
+          product_licence_id: productLicenceId,
+          product_file_id: savedFile.id,
+        }))
+      )
+
+    if (mappingError) {
+      setError(
+        `The file was saved but its package mapping failed: ${mappingError.message}. It will remain unavailable until the mapping is corrected.`
+      )
+      await loadFiles(selectedProduct)
       setUploading(false)
       return
     }
@@ -205,6 +283,66 @@ export default function StoreProductFilesManager() {
     }
 
     setSuccess('File status updated.')
+    await loadFiles(selectedProduct)
+  }
+
+  async function saveFileOffers(file) {
+    const selectedOfferIds = fileOfferSelections[file.id] || []
+    const currentOfferIds = file.package_offer_ids || []
+    const removedOfferIds = currentOfferIds.filter(
+      offerId => !selectedOfferIds.includes(offerId)
+    )
+    const addedOfferIds = selectedOfferIds.filter(
+      offerId => !currentOfferIds.includes(offerId)
+    )
+
+    if (
+      selectedOfferIds.some(
+        offerId => !productOffers.some(offer => offer.id === offerId)
+      )
+    ) {
+      setError('Select only licence offers belonging to this product.')
+      return
+    }
+
+    setError('')
+    setSuccess('')
+
+    if (removedOfferIds.length > 0) {
+      const { error: deleteError } = await supabase
+        .from('store_product_licence_files')
+        .delete()
+        .eq('product_id', selectedProduct)
+        .eq('product_file_id', file.id)
+        .in('product_licence_id', removedOfferIds)
+
+      if (deleteError) {
+        setError(deleteError.message)
+        return
+      }
+    }
+
+    if (addedOfferIds.length > 0) {
+      const { error: insertError } = await supabase
+        .from('store_product_licence_files')
+        .insert(
+          addedOfferIds.map(productLicenceId => ({
+            product_id: selectedProduct,
+            product_licence_id: productLicenceId,
+            product_file_id: file.id,
+          }))
+        )
+
+      if (insertError) {
+        setError(
+          `Some package mappings were not saved: ${insertError.message}. Missing mappings fail closed; review and save again.`
+        )
+        await loadFiles(selectedProduct)
+        return
+      }
+    }
+
+    setSuccess('File package mappings saved.')
     await loadFiles(selectedProduct)
   }
 
@@ -256,7 +394,10 @@ export default function StoreProductFilesManager() {
       <div className="admin-page-header">
         <div>
           <h1>Product File Manager</h1>
-          <p>Upload and manage downloadable files for your store products.</p>
+          <p>
+            Upload files and assign each one to the exact package offers it
+            delivers.
+          </p>
         </div>
       </div>
 
@@ -289,7 +430,13 @@ export default function StoreProductFilesManager() {
                   value={selectedProduct}
                   onChange={event => {
                     setSelectedProduct(event.target.value)
-                    if (!event.target.value) setFiles([])
+                    setFiles([])
+                    setProductOffers([])
+                    setFileOfferSelections({})
+                    setForm(current => ({
+                      ...current,
+                      product_licence_ids: [],
+                    }))
                   }}
                   required
                 >
@@ -300,6 +447,45 @@ export default function StoreProductFilesManager() {
                     </option>
                   ))}
                 </select>
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="product-licence-select">
+                  Package / licence offers for this file
+                </label>
+                <select
+                  id="product-licence-select"
+                  multiple
+                  value={form.product_licence_ids}
+                  onChange={event =>
+                    setForm(current => ({
+                      ...current,
+                      product_licence_ids: Array.from(
+                        event.target.selectedOptions,
+                        option => option.value
+                      ),
+                    }))
+                  }
+                  required
+                >
+                  {productOffers
+                    .filter(offer => offer.is_active)
+                    .map(offer => (
+                      <option key={offer.id} value={offer.id}>
+                        {getOfferLabel(offer)}
+                      </option>
+                    ))}
+                </select>
+                <small>
+                  Select every offer that is intended to share this exact file.
+                  Leave unrelated packages unchecked.
+                </small>
+                {!productOffers.some(offer => offer.is_active) &&
+                  selectedProduct && (
+                  <small>
+                    Create an active pricing offer before uploading a package file.
+                  </small>
+                  )}
               </div>
 
               <div className="form-group">
@@ -381,7 +567,10 @@ export default function StoreProductFilesManager() {
               </div>
 
               <div className="management-actions">
-                <button type="submit" disabled={uploading}>
+                <button
+                  type="submit"
+                  disabled={uploading || productOffers.every(offer => !offer.is_active)}
+                >
                   {uploading ? 'Uploading...' : 'Upload Product File'}
                 </button>
               </div>
@@ -403,6 +592,33 @@ export default function StoreProductFilesManager() {
                   <div>
                     <h3>{file.file_label}</h3>
                     <p>Original filename: {file.file_name}</p>
+                    <fieldset>
+                      <legend>Assigned package / licence offers</legend>
+                      {productOffers.map(offer => (
+                        <label key={offer.id}>
+                          <input
+                            type="checkbox"
+                            checked={(fileOfferSelections[file.id] || [])
+                              .includes(offer.id)}
+                            onChange={event =>
+                              setFileOfferSelections(current => {
+                                const selected = current[file.id] || []
+                                const next = event.target.checked
+                                  ? [...selected, offer.id]
+                                  : selected.filter(id => id !== offer.id)
+
+                                return { ...current, [file.id]: next }
+                              })
+                            }
+                          />
+                          {getOfferLabel(offer)}
+                          {!offer.is_active ? ' (inactive)' : ''}
+                        </label>
+                      ))}
+                      {productOffers.length === 0 && (
+                        <p>No pricing offers are configured for this product.</p>
+                      )}
+                    </fieldset>
                     <p>Version: {file.version}</p>
                     <p>Size: {formatSize(file.file_size_bytes)}</p>
                     {file.software_name && (
@@ -418,6 +634,20 @@ export default function StoreProductFilesManager() {
                   </div>
 
                   <div className="management-actions">
+                    <button
+                      type="button"
+                      onClick={() => saveFileOffers(file)}
+                      disabled={
+                        (fileOfferSelections[file.id] || []).length ===
+                          (file.package_offer_ids || []).length &&
+                        (fileOfferSelections[file.id] || []).every(
+                          offerId =>
+                            (file.package_offer_ids || []).includes(offerId)
+                        )
+                      }
+                    >
+                      Save package mappings
+                    </button>
                     <button
                       type="button"
                       onClick={() => toggleActive(file)}

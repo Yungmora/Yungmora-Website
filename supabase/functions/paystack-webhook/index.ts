@@ -50,10 +50,13 @@ async function createHmac(
     ["sign"],
   );
 
+  const messageBuffer = new ArrayBuffer(message.byteLength);
+  new Uint8Array(messageBuffer).set(message);
+
   const signature = await crypto.subtle.sign(
     "HMAC",
     key,
-    message,
+    messageBuffer,
   );
 
   return bytesToHex(new Uint8Array(signature));
@@ -527,37 +530,20 @@ export default {
           const startsAt = new Date();
           let expiresAt: string | null = null;
 
-          if (
-  !licence.is_permanent &&
-  !licence.is_custom
-) {
-  const duration = Number(licence.duration_days);
-
-  if (
-    licence.duration_days === null ||
-    licence.duration_days === undefined ||
-    !Number.isInteger(duration) ||
-    duration <= 0
-  ) {
-    return jsonResponse(
-      "Invalid licence duration.",
-      500,
-    );
-  }
-
-  expiresAt = new Date(
-    startsAt.getTime() +
-      duration * 24 * 60 * 60 * 1000,
-  ).toISOString();
-}
-            const duration = Number(
-              licence.duration_days,
-            );
+          if (!licence.is_permanent && !licence.is_custom) {
+            const duration = Number(licence.duration_days);
 
             if (
-              !Number.isFinite(duration) ||
+              licence.duration_days === null ||
+              licence.duration_days === undefined ||
+              !Number.isInteger(duration) ||
               duration <= 0
             ) {
+              console.error("Invalid licence duration:", {
+                licenceId: licence.id,
+                durationDays: licence.duration_days,
+              });
+
               return jsonResponse(
                 "Invalid licence duration.",
                 500,
@@ -574,6 +560,7 @@ export default {
             customer_id: order.customer_id,
             order_item_id: item.id,
             product_id: item.product_id,
+            product_licence_id: item.product_licence_id,
             licence_name: item.licence_name,
             starts_at: startsAt.toISOString(),
             expires_at: expiresAt,

@@ -220,6 +220,12 @@ function StoreAccount() {
                 <p>
                   Purchase amount: {item.currency} {item.line_total}
                 </p>
+                {item.download_unavailable && (
+                  <p className="store-download-error" role="status">
+                    This purchased package is not yet available for download.
+                    Your purchase and licence remain valid.
+                  </p>
+                )}
                 {item.download_eligible && (
                   <>
                     <p>

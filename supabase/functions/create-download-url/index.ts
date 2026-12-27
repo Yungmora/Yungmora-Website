@@ -1,6 +1,10 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "jsr:@supabase/server@^1";
+import {
+  fileBelongsToPurchasedOffer,
+  getEntitlementTermState,
+} from "../_shared/store-delivery.ts";
 
 const BUCKET_NAME = "digital-products";
 const SIGNED_URL_EXPIRY_SECONDS = 120;
@@ -102,7 +106,7 @@ export default {
       } = await ctx.supabaseAdmin
         .from("store_entitlements")
         .select(
-          "id, customer_id, order_item_id, product_id, starts_at, expires_at, status",
+          "id, customer_id, order_item_id, product_id, product_licence_id, starts_at, expires_at, status",
         )
         .eq("id", entitlementId)
         .in("customer_id", customerIds)
@@ -116,29 +120,26 @@ export default {
       if (
         !entitlement ||
         !entitlement.product_id ||
-        !entitlement.order_item_id ||
-        entitlement.status !== "active"
+        !entitlement.product_licence_id ||
+        !entitlement.order_item_id
       ) {
         return respond("Active product entitlement not found.", 403);
       }
 
       // 5. Validate licence start and expiry dates.
       const now = Date.now();
+      const entitlementTermState = getEntitlementTermState(entitlement, now);
 
-      if (entitlement.starts_at) {
-        const startTime = Date.parse(entitlement.starts_at);
-
-        if (!Number.isFinite(startTime) || startTime > now) {
-          return respond("Your licence is not active yet.", 403);
-        }
+      if (entitlementTermState === "inactive") {
+        return respond("Active product entitlement not found.", 403);
       }
 
-      if (entitlement.expires_at) {
-        const expiryTime = Date.parse(entitlement.expires_at);
+      if (entitlementTermState === "not_started") {
+        return respond("Your licence is not active yet.", 403);
+      }
 
-        if (!Number.isFinite(expiryTime) || expiryTime <= now) {
-          return respond("Your product licence has expired.", 403);
-        }
+      if (entitlementTermState === "expired") {
+        return respond("Your product licence has expired.", 403);
       }
 
       // 6. Verify that the original order item belongs to this product.
@@ -147,7 +148,7 @@ export default {
         error: itemError,
       } = await ctx.supabaseAdmin
         .from("store_order_items")
-        .select("id, order_id, product_id")
+        .select("id, order_id, product_id, product_licence_id")
         .eq("id", entitlement.order_item_id)
         .eq("product_id", entitlement.product_id)
         .maybeSingle();
@@ -157,7 +158,11 @@ export default {
         return respond("Unable to verify purchase.", 500);
       }
 
-      if (!orderItem) {
+      if (
+        !orderItem ||
+        !orderItem.product_licence_id ||
+        orderItem.product_licence_id !== entitlement.product_licence_id
+      ) {
         return respond("Purchase record could not be verified.", 403);
       }
 
@@ -179,6 +184,29 @@ export default {
 
       if (!order) {
         return respond("Purchase record could not be verified.", 403);
+      }
+
+      const {
+        data: fileMapping,
+        error: fileMappingError,
+      } = await ctx.supabaseAdmin
+        .from("store_product_licence_files")
+        .select("product_id, product_licence_id, product_file_id")
+        .eq("product_id", entitlement.product_id)
+        .eq("product_licence_id", entitlement.product_licence_id)
+        .eq("product_file_id", productFileId)
+        .maybeSingle();
+
+      if (fileMappingError) {
+        console.error("Package file mapping lookup failed:", fileMappingError);
+        return respond("Unable to verify package file.", 500);
+      }
+
+      if (!fileMapping) {
+        return respond(
+          "This file is not included in your purchased package.",
+          403,
+        );
       }
 
       if (order.status !== "paid") {
@@ -220,10 +248,10 @@ export default {
         error: fileError,
       } = await ctx.supabaseAdmin
         .from("store_product_files")
-        .select("id, storage_path, file_name")
+        .select(
+          "id, product_id, storage_path, file_name, is_active",
+        )
         .eq("id", productFileId)
-        .eq("product_id", entitlement.product_id)
-        .eq("is_active", true)
         .maybeSingle();
 
       if (fileError) {
@@ -231,8 +259,28 @@ export default {
         return respond("Unable to verify product file.", 500);
       }
 
-      if (!productFile || !productFile.storage_path) {
-        return respond("Product file not found.", 404);
+      if (
+        !productFile ||
+        !productFile.is_active ||
+        !productFile.storage_path?.trim()
+      ) {
+        return respond(
+          "The purchased package is not yet available for download.",
+          404,
+        );
+      }
+
+      if (
+        !fileBelongsToPurchasedOffer(
+          productFile,
+          fileMapping,
+          orderItem,
+        )
+      ) {
+        return respond(
+          "This file is not included in your purchased package.",
+          403,
+        );
       }
 
       // 10. Create a temporary URL from the private storage bucket.

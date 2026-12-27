@@ -20,6 +20,12 @@ function makeOrderNumber(): string {
   return `YM-${Date.now()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
 }
 
+function asRecord(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null
+    ? value as Record<string, unknown>
+    : {};
+}
+
 export default {
   fetch: withSupabase(
     { auth: ["user", "publishable"] },
@@ -74,9 +80,12 @@ if (
 }
 
         const productId = body.product_id;
-        const licenceTypeId = body.licence_type_id;
+        const productLicenceId = body.product_licence_id;
 
-        if (!productId || !licenceTypeId) {
+        if (
+          typeof productId !== "string" ||
+          typeof productLicenceId !== "string"
+        ) {
           return jsonResponse(
             {
               success: false,
@@ -89,21 +98,34 @@ if (
         const db = ctx.supabaseAdmin;
         const isRegistered = ctx.authMode === "user";
 
-        const claims = ctx.userClaims ?? {};
-        const userId = isRegistered ? claims.id : null;
+        const claims = asRecord(ctx.userClaims);
+        const userMetadata = asRecord(claims.userMetadata);
+        const userId = isRegistered && typeof claims.id === "string"
+          ? claims.id
+          : null;
 
         const email = isRegistered
           ? claims.email
           : body.email;
 
         const fullName = isRegistered
-          ? (
-              claims.userMetadata?.full_name ??
-              claims.userMetadata?.name ??
-              body.full_name ??
-              ""
-            )
-          : (body.full_name ?? "");
+          ? typeof userMetadata.full_name === "string"
+            ? userMetadata.full_name
+            : typeof userMetadata.name === "string"
+              ? userMetadata.name
+              : typeof body.full_name === "string"
+                ? body.full_name
+                : ""
+          : typeof body.full_name === "string"
+            ? body.full_name
+            : "";
+
+        if (isRegistered && !userId) {
+          return jsonResponse(
+            { success: false, message: "Unable to identify the signed-in customer." },
+            401,
+          );
+        }
 
         if (
           typeof email !== "string" ||
@@ -145,8 +167,8 @@ if (
           .select(
             "id, product_id, licence_type_id, price, currency, is_quote_only, is_active",
           )
+          .eq("id", productLicenceId)
           .eq("product_id", product.id)
-          .eq("licence_type_id", licenceTypeId)
           .eq("is_active", true)
           .maybeSingle();
 
@@ -166,6 +188,45 @@ if (
               message: "This licence requires a quotation and cannot be purchased directly.",
             },
             400,
+          );
+        }
+
+        const { data: packageFiles, error: mappingError } = await db
+          .from("store_product_licence_files")
+          .select("product_file_id")
+          .eq("product_id", product.id)
+          .eq("product_licence_id", offer.id);
+
+        if (mappingError) throw mappingError;
+
+        const fileIds = (packageFiles ?? []).map(
+          (mapping) => mapping.product_file_id,
+        );
+        const { data: deliverableFiles, error: fileError } =
+          fileIds.length > 0
+            ? await db
+              .from("store_product_files")
+              .select("id, storage_path")
+              .in("id", fileIds)
+              .eq("product_id", product.id)
+              .eq("is_active", true)
+            : { data: [], error: null };
+
+        if (fileError) throw fileError;
+
+        if (
+          !deliverableFiles?.some(
+            (file) =>
+              typeof file.storage_path === "string" &&
+              file.storage_path.trim().length > 0,
+          )
+        ) {
+          return jsonResponse(
+            {
+              success: false,
+              message: "The selected package is not yet available for download. Please choose another package or check back later.",
+            },
+            409,
           );
         }
 
@@ -201,7 +262,7 @@ if (
           .select(
             "id, code, name, duration_days, is_permanent, terms, is_active",
           )
-          .eq("id", licenceTypeId)
+          .eq("id", offer.licence_type_id)
           .eq("is_active", true)
           .maybeSingle();
 
@@ -298,6 +359,7 @@ if (
           .insert({
             order_id: order.id,
             product_id: product.id,
+            product_licence_id: offer.id,
             licence_type_id: licence.id,
             product_name: product.name,
             licence_name: licence.name,
@@ -325,6 +387,7 @@ if (
             provider_metadata: {
               order_number: orderNumber,
               product_id: product.id,
+              product_licence_id: offer.id,
               licence_type_id: licence.id,
             },
           })

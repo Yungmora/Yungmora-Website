@@ -259,7 +259,7 @@ function Store() {
 
       const requestBody = {
         product_id: checkoutProduct.id,
-        licence_type_id: checkoutOffer.licence_type_id,
+        product_licence_id: checkoutOffer.id,
         callback_url: callbackUrl,
       }
 

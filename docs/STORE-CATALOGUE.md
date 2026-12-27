@@ -77,3 +77,25 @@ The existing Paystack integration is reused. No separate checkout implementation
 - [ ] Update the production deployment only after approval.
 
 **Phase 2 status:** Core product detail navigation and checkout handoff implemented and locally tested. Final release verification remains pending.
+
+## Package-specific file delivery
+
+Each downloadable file is connected to its product-specific
+`store_product_licences` offer through `store_product_licence_files`. The
+mapping supports one file shared by multiple offers when that is intentional,
+or distinct files for different offers. Checkout stores the exact offer ID on
+the order item and entitlement; purchase history and download authorization
+require an explicit mapping to that same offer. Checkout initialization is
+rejected when the offer has no active mapped file with a storage path. Missing
+files never fall back to another offer's file.
+
+Apply the migration in `supabase/migrations/` before deploying the updated Edge
+Functions. It backfills order items only when their product and licence type
+identify one offer unambiguously, and maps existing files automatically only
+when their product has exactly one offer. In the admin Product File Manager,
+assign each remaining unmapped file to every offer it is intended to serve
+before enabling those offers for sale. Existing entitlement rows are not
+deleted or overwritten; the migration adds their offer identity only when it
+can be resolved from the original order item. Purchase and payment tables
+become service-role-only, and the private product bucket and file manager
+writes are limited to administrators.

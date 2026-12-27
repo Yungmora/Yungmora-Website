@@ -1,6 +1,7 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "jsr:@supabase/server@^1";
+import { getEntitlementTermState } from "../_shared/store-delivery.ts";
 
 function respond(message: string, status: number) {
   return Response.json({ error: message }, { status });
@@ -84,6 +85,7 @@ export default {
             store_order_items (
               id,
               product_id,
+              product_licence_id,
               product_name,
               licence_name,
               quantity,
@@ -105,7 +107,13 @@ export default {
         order.store_order_items ?? []
       );
       const itemIds = items.map((item) => item.id);
-      const productIds = [...new Set(items.map((item) => item.product_id))];
+      const productLicenceIds = [
+        ...new Set(
+          items
+            .map((item) => item.product_licence_id)
+            .filter((id) => typeof id === "string"),
+        ),
+      ];
 
       if (orderIds.length === 0 || itemIds.length === 0) {
         return Response.json({
@@ -121,7 +129,7 @@ export default {
       const [
         { data: payments, error: paymentsError },
         { data: entitlements, error: entitlementsError },
-        { data: productFiles, error: filesError },
+        { data: fileMappings, error: mappingsError },
       ] = await Promise.all([
         ctx.supabaseAdmin
           .from("store_payments")
@@ -133,18 +141,18 @@ export default {
         ctx.supabaseAdmin
           .from("store_entitlements")
           .select(
-            "id, customer_id, order_item_id, product_id, licence_name, starts_at, expires_at, status",
+            "id, customer_id, order_item_id, product_id, product_licence_id, licence_name, starts_at, expires_at, status",
           )
           .in("order_item_id", itemIds)
           .in("customer_id", customerIds),
-        ctx.supabaseAdmin
-          .from("store_product_files")
-          .select(
-            "id, product_id, file_label, file_name, file_format, file_size_bytes, version, display_order",
-          )
-          .in("product_id", productIds)
-          .eq("is_active", true)
-          .order("display_order", { ascending: true }),
+        productLicenceIds.length > 0
+          ? ctx.supabaseAdmin
+            .from("store_product_licence_files")
+            .select(
+              "product_id, product_licence_id, product_file_id",
+            )
+            .in("product_licence_id", productLicenceIds)
+          : Promise.resolve({ data: [], error: null }),
       ]);
 
       if (paymentsError) {
@@ -156,6 +164,25 @@ export default {
         console.error("Purchase entitlement lookup failed:", entitlementsError);
         return respond("Unable to retrieve purchase licences.", 500);
       }
+
+      if (mappingsError) {
+        console.error("Purchase file mapping lookup failed:", mappingsError);
+        return respond("Unable to retrieve download information.", 500);
+      }
+
+      const fileIds = [
+        ...new Set((fileMappings ?? []).map((mapping) => mapping.product_file_id)),
+      ];
+      const { data: productFiles, error: filesError } = fileIds.length > 0
+        ? await ctx.supabaseAdmin
+          .from("store_product_files")
+          .select(
+            "id, product_id, storage_path, file_label, file_name, file_format, file_size_bytes, version, display_order",
+          )
+          .in("id", fileIds)
+          .eq("is_active", true)
+          .order("display_order", { ascending: true })
+        : { data: [], error: null };
 
       if (filesError) {
         console.error("Purchase file lookup failed:", filesError);
@@ -181,6 +208,9 @@ export default {
       }
 
       const now = Date.now();
+      const filesById = new Map(
+        (productFiles ?? []).map((file) => [file.id, file]),
+      );
 
       const purchases = (orders ?? []).map((order) => {
         const { customer_id: orderCustomerId, ...orderDetails } = order;
@@ -205,29 +235,38 @@ export default {
               (record) =>
                 record.order_item_id === item.id &&
                 record.customer_id === orderCustomerId &&
-                record.product_id === item.product_id,
+                record.product_id === item.product_id &&
+                record.product_licence_id === item.product_licence_id,
             );
-            const startsAt = entitlement?.starts_at
-              ? Date.parse(entitlement.starts_at)
-              : null;
-            const expiresAt = entitlement?.expires_at
-              ? Date.parse(entitlement.expires_at)
-              : null;
-            const entitlementIsCurrent = Boolean(
-              entitlement?.status === "active" &&
-              (startsAt === null ||
-                (Number.isFinite(startsAt) && startsAt <= now)) &&
-              (expiresAt === null ||
-                (Number.isFinite(expiresAt) && expiresAt > now)),
-            );
-            const files = (productFiles ?? []).filter(
-              (file) => file.product_id === item.product_id,
-            );
+            const entitlementIsCurrent = entitlement
+              ? getEntitlementTermState(entitlement, now) === "active"
+              : false;
+            const files = (fileMappings ?? [])
+              .filter(
+                (mapping) =>
+                  mapping.product_id === item.product_id &&
+                  mapping.product_licence_id === item.product_licence_id,
+              )
+              .map((mapping) => filesById.get(mapping.product_file_id))
+              .filter((file): file is NonNullable<typeof file> =>
+                Boolean(
+                  file &&
+                  file.product_id === item.product_id &&
+                  typeof file.storage_path === "string" &&
+                  file.storage_path.trim().length > 0
+                )
+              );
             const downloadEligible = Boolean(
               order.status === "paid" &&
               successfulPayment &&
               entitlementIsCurrent &&
               files.length > 0,
+            );
+            const downloadUnavailable = Boolean(
+              order.status === "paid" &&
+              successfulPayment &&
+              entitlementIsCurrent &&
+              files.length === 0,
             );
 
             return {
@@ -242,6 +281,7 @@ export default {
                 }
                 : null,
               download_eligible: downloadEligible,
+              download_unavailable: downloadUnavailable,
               download_files: downloadEligible
                 ? files.map((file) => ({
                   id: file.id,

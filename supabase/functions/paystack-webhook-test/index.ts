@@ -546,6 +546,7 @@ export default {
             customer_id: order.customer_id,
             order_item_id: item.id,
             product_id: item.product_id,
+            product_licence_id: item.product_licence_id,
             licence_name: item.licence_name,
             starts_at: startsAt.toISOString(),
             expires_at: expiresAt,

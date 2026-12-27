@@ -266,6 +266,7 @@ export default {
             customer_id: customer.id,
             order_item_id: item.id,
             product_id: item.product_id,
+            product_licence_id: item.product_licence_id,
             licence_name: item.licence_name || licence.name,
             starts_at: nowIso,
             expires_at: expiresAt,
